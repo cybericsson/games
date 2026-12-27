@@ -1,4 +1,3 @@
-.pdk_auth.json
 security_audit.log*
 __pycache__/
 *.pyc
