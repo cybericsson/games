@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guan Dan • 掼蛋 — Solo vs 3 AI</title>
+<style>
+  :root { --gold: #f0c75e; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #7f1d1d, #1c1917 70%); color: #eee;
+         font-family: Georgia, serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+  h1 { color: var(--gold); margin: 6px 0; font-size: 1.4rem; }
+  .hud { display: flex; gap: 16px; margin: 8px 0; font-size: .95rem; flex-wrap: wrap; justify-content: center; }
+  .hud b { color: var(--gold); }
+  .seats { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .seat { background: rgba(0,0,0,.35); border: 1px solid #755; border-radius: 10px; padding: 8px 14px; min-width: 180px; font-size: .9rem; }
+  .seat.you { border-color: var(--gold); }
+  .seat .fin { color: #86efac; font-size: .78rem; }
+  .hand { display: flex; flex-wrap: wrap; gap: 4px; max-width: 980px; justify-content: center; margin: 14px 0; }
+  .card { width: 42px; height: 60px; border-radius: 6px; background: #fff; color: #111; cursor: pointer;
+          display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-weight: 700;
+          border: 1px solid #999; user-select: none; }
+  .card.red { color: #c00; }
+  .card.sel { transform: translateY(-10px); box-shadow: 0 4px 10px rgba(0,0,0,.6); border-color: var(--gold); }
+  .card.wild { background: linear-gradient(135deg,#fff7d6,#ffd700); }
+  .btns { display: flex; gap: 10px; margin: 10px; flex-wrap: wrap; justify-content: center; }
+  button { background: #7f1d1d; color: #eee; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 16px; cursor: pointer; font-family: inherit; }
+  button:disabled { opacity: .4; cursor: default; }
+  #log { max-width: 720px; width: 100%; height: 150px; overflow-y: auto; background: rgba(0,0,0,.45);
+         border-radius: 8px; padding: 8px 12px; font-size: .82rem; color: #e7e5e4; margin-top: 10px; }
+  .table-cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin: 10px 0; min-height: 70px; }
+  .played { background: rgba(0,0,0,.3); border: 1px solid #755; border-radius: 10px; padding: 6px 10px; text-align: center; }
+  .played .who { font-size: .75rem; color: var(--gold); margin-bottom: 4px; }
+  .played .cards { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+  .played .mini { width: 30px; height: 42px; border-radius: 4px; background: #fff; color: #111; font-size: .7rem;
+                  font-weight: 700; display: flex; flex-direction: column; justify-content: space-between; padding: 2px 3px; }
+  .played .mini.red { color: #c00; }
+  .played.passed .mini { background: #444; color: #999; }
+  a.hub { color: var(--gold); text-decoration: none; font-size: .85rem; align-self: flex-start; }
+  details { max-width: 720px; color: #d6d3d1; font-size: .85rem; margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--gold); }
+</style>
+</head>
+<body>
+<a class="hub" href="card_hub.html" id="hub-link">&larr; Hub</a>
+<h1>💣 Guan Dan • 掼蛋 <small style="font-size:.8rem;color:#d6d3d1">solo: you + AI Wu vs AI Zhang + AI Li</small></h1>
+<div class="hud">
+  <span>Hand: <b id="handnum">1</b></span>
+  <span>Your level: <b id="lvl0">2</b></span>
+  <span>Theirs: <b id="lvl1">2</b></span>
+  <span>Level card: <b id="lvlcard">2</b></span>
+  <span>Wild (逢人配): <b id="wild">♥2</b></span>
+</div>
+<div class="seats" id="seats"></div>
+<div class="table-cards" id="table-cards"></div>
+<div class="hand" id="hand"></div>
+<div class="btns">
+  <button id="btn-play" disabled>Play</button>
+  <button id="btn-pass" disabled>Pass</button>
+  <button id="btn-hint">💡 Hint</button>
+  <button id="btn-new">New Game</button>
+</div>
+<div id="log"></div>
+<details>
+  <summary>Rules (FCG Guandan, simplified for solo play)</summary>
+  <p>2 decks + 2 jokers = 108 cards, 27 each. Partners sit across: <b>You + AI Wu</b> vs <b>AI Zhang + AI Li</b>.
+  Rank order (low→high): 2–10, J, Q, K, A, <b>level card</b>, small joker, big joker. In straights / consecutive
+  triples / consecutive pairs, A counts as 1 (lowest).</p>
+  <p>The <b>heart level card</b> is wild (逢人配): it substitutes any card except jokers. Max bomb is 10 cards
+  (8 of a rank + 2 wild hearts).</p>
+  <p>Leadable sets: single, pair, triple (3 of a kind), straight (5), triple-with-pair (3+2),
+  three consecutive pairs (木板), consecutive triples (2 sets of 3).</p>
+  <p>Bombs (beat any non-bomb): 4+ of a kind — more cards beats fewer, same count compares rank.
+  <b>Straight flush</b> beats ≤5-card bombs but loses to 6+ card bombs. <b>Four jokers</b> (royal bomb) beats everything.</p>
+  <p>Three consecutive passes end the trick; the winner leads next. When 3 of 4 players are out the hand ends.
+  Leveling: the team of the first finisher (上游) upgrades — partner 二游 +3, 三游 +2, 下游 +1.
+  Level caps at A (must-play-A: from K/Q you can only reach A). First team to reach A wins.</p>
+</details>
+<script>
+if (localStorage.getItem('pdk_lang') === 'zh') document.getElementById('hub-link').innerHTML = '&larr;返回大厅';
+const SUITS=['♠','♥','♦','♣'];
+const RANKS=[2,3,4,5,6,7,8,9,10,11,12,13,14]; // J Q K A
+const LABEL={11:'J',12:'Q',13:'K',14:'A',16:'SJ',17:'BJ'};
+const NAMES=['You','AI Zhang','AI Li','AI Wu'];
+const FINISH_LABEL=['上游','二游','三游','下游'];
+const TEAM=p=>p%2;
+const rankName=r=>LABEL[r]||String(r);
+
+let levels=[2,2], handNum=1, hands=[[],[],[],[]], turn=0, trick=[], lastPlay=null,
+    phase='play', finishOrder=[], wildCard=null, passes=0, gameOver=false;
+
+function mkDeck(){ const d=[]; for(let c=0;c<2;c++) for(const s of SUITS) for(const r of RANKS) d.push({s,r});
+  d.push({s:'🃏',r:16},{s:'🃏',r:16},{s:'🃏',r:17},{s:'🃏',r:17}); return d; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function lab(c){ return (LABEL[c.r]||c.r)+c.s; }
+function isWild(c){ return wildCard && c.s===wildCard.s && c.r===wildCard.r; }
+// Effective rank for sequence purposes: A plays as 1 (lowest) in straights/sequences
+const seqRank=r=>r===14?1:r;
+
+// --- set analysis: returns {type, rank, len} or null ---
+function analyze(cards){
+  const n=cards.length;
+  const nonWild=cards.filter(c=>!isWild(c));
+  const wilds=n-nonWild.length;
+  const counts={};
+  for(const c of nonWild) counts[c.r]=(counts[c.r]||0)+1;
+  const ranks=Object.keys(counts).map(Number).sort((a,b)=>a-b);
+  // royal bomb: 4 jokers (2 big + 2 small)
+  if(n===4 && cards.every(c=>c.r>=16)) return {type:'royal', rank:99, len:4};
+  // bombs: 4+ same rank (wilds fill in), max 10 cards (8 + 2 wild hearts)
+  if(n>=4 && n<=10 && ranks.length<=1 && (ranks.length===0 || counts[ranks[0]]+wilds===n))
+    return {type:'bomb', rank:ranks.length?ranks[0]:17, len:n};
+  const seqOk=rs=>{ const u=[...rs].sort((a,b)=>a-b); return new Set(u).size===u.length && u.every((r,i)=>i===0||r===u[i-1]+1); };
+  // straight flush: 5 same suit consecutive (A low allowed)
+  if(n===5 && !cards.some(c=>c.r>=16) && new Set(cards.map(c=>c.s)).size===1){
+    let rs=ranks.map(seqRank);
+    if(ranks.join(',')==='10,11,12,13,14') rs=ranks; // A-high run keeps A at 14
+    if(rs.length===5-wilds && seqOk(rs) && Math.max(...rs)-Math.min(...rs)===4)
+      return {type:'sflush', rank:Math.max(...rs), len:5};
+  }
+  // straight: 5 consecutive (A low allowed). Wild heart level card may only sit at
+  // its original rank position (FCG 5.1), so it cannot extend a run past its rank.
+  if(n===5){
+    let rs=ranks.map(seqRank);
+    // A-high run (10-J-Q-K-A): keep A at 14 instead of folding it to 1
+    if(ranks.includes(14) && ranks.join(',')==='10,11,12,13,14') rs=ranks;
+    if(rs.length===5-wilds && seqOk(rs) && Math.max(...rs)-Math.min(...rs)===4){
+      const hi=Math.max(...rs);
+      const wildOk = wilds===0 || (ranks.includes(14) && hi===14) ||
+        (ranks.length && ranks[0]<=seqRank(wildCard.r) && seqRank(wildCard.r)<=hi);
+      if(wildOk) return {type:'straight', rank:hi, len:5};
+    }
+  }
+  // single / pair / triple
+  if(n===1) return {type:'single', rank:nonWild[0]?nonWild[0].r:17, len:1};
+  if(n===2 && (ranks.length===1||wilds===2)) return {type:'pair', rank:ranks[0]||17, len:2};
+  if(n===3 && (ranks.length===1||wilds>=1)) return {type:'triple', rank:ranks[0]||17, len:3};
+  // full house: triple + pair (only the triple's rank is compared)
+  if(n===5 && ranks.length===2){
+    const [a,b]=ranks;
+    if((counts[a]+wilds===3&&counts[b]===2)||(counts[b]+wilds===3&&counts[a]===2))
+      return {type:'fullhouse', rank:counts[a]+wilds===3?a:b, len:5};
+  }
+  // three consecutive pairs (木板) — A low allowed
+  if(n===6 && ranks.length===3 && ranks.every(r=>counts[r]===2)){
+    const rs=ranks.map(seqRank);
+    if(seqOk(rs) && Math.max(...rs)-Math.min(...rs)===2)
+      return {type:'tpair', rank:Math.max(...ranks), len:6};
+  }
+  // consecutive triples (2 sets of 3) — A low allowed
+  if(n===6 && ranks.length===2 && ranks.every(r=>counts[r]===3)){
+    const rs=ranks.map(seqRank);
+    if(seqOk(rs) && Math.max(...rs)-Math.min(...rs)===1)
+      return {type:'pstraight', rank:Math.max(...ranks), len:6};
+  }
+  return null;
+}
+function beats(a,b){
+  if(!a) return false;
+  const order={single:1,pair:1,triple:1,straight:1,tpair:1,pstraight:1,fullhouse:1,sflush:2,bomb:3,royal:4};
+  const oa=order[a.type], ob=order[b.type];
+  if(a.type==='royal'||b.type==='royal') return a.type==='royal';
+  // cross-type bomb rules: more cards > fewer; straight flush sits between 5-card and 6+ bombs
+  if(a.type==='bomb'||b.type==='bomb'){
+    if(a.type==='sflush') return b.type==='bomb'&&b.len<=5;
+    if(b.type==='sflush') return a.len>5;
+    if(a.type!==b.type) return a.type==='bomb';  // any bomb beats non-bomb
+    return a.len>b.len||(a.len===b.len&&a.rank>b.rank);
+  }
+  // non-bomb plays must match the leading play's type to beat it
+  if(a.type!==b.type) return false;
+  // level cards (the 8 cards of the current level rank) rank above A
+  const eff=r=>r>=16?r:(r===levels[0]?15:r);
+  return eff(a.rank)>eff(b.rank);
+}
+function log(m){ const el=document.getElementById('log'); el.innerHTML+=m+'<br>'; el.scrollTop=el.scrollHeight; }
+
+// --- hand generation ---
+function deal(){
+  const deck=shuffle(mkDeck());
+  hands=[[],[],[],[]];
+  for(let i=0;i<4;i++) hands[i]=deck.splice(0,27);
+  wildCard={s:'♥', r:levels[0]};
+  for(const h of hands) h.sort((a,b)=> b.r-a.r || SUITS.indexOf(a.s)-SUITS.indexOf(b.s));
+  trick=[]; lastPlay=null; finishOrder=[]; phase='play'; passes=0;
+  turn=(handNum-1)%4;
+  log(`— Hand ${handNum}: level card ${rankName(wildCard.r)}${wildCard.s} (wild). ${NAMES[turn]} leads. —`);
+  render();
+  if(turn!==0&&!gameOver) setTimeout(aiTurn,650);
+}
+
+// --- human play ---
+function selected(){ return [...document.querySelectorAll('.card.sel')].map(el=>+el.dataset.i); }
+function play(){
+  const idx=selected(); if(!idx.length||turn!==0||phase!=='play'||!hands[0].length) return;
+  const cards=idx.map(i=>hands[0][i]);
+  const set=analyze(cards);
+  if(!set){ log('Invalid combo.'); render(); return; }
+  if(lastPlay && lastPlay.player!==0 && !beats(set,lastPlay.set)){ log('Does not beat the table.'); render(); return; }
+  idx.sort((a,b)=>b-a).forEach(i=>hands[0].splice(i,1));
+  doPlay(cards,set);
+}
+function doPlay(cards,set){
+  trick.push({player:turn,cards,set});
+  lastPlay={player:turn,cards,set};
+  passes=0;
+  log(`${NAMES[turn]} plays ${cards.map(lab).join(' ')}${set.type==='bomb'?' 💣':set.type==='royal'?' 👑':set.type==='sflush'?' 🌊':''}`);
+  if(!hands[turn].length){ finishOrder.push(turn); log(`${NAMES[turn]} is ${FINISH_LABEL[finishOrder.length-1]}.`); }
+  if(finishOrder.length===3){ endHand(); return; }
+  nextTurn();
+}
+function pass(){
+  if(!lastPlay||lastPlay.player===turn||turn!==0||phase!=='play') return;
+  log(`${NAMES[turn]} passes.`);
+  passes++;
+  nextTurn();
+}
+function nextTurn(){
+  // trick ends when the other players all passed on the current winner
+  if(passes>=3 && lastPlay){
+    const w=lastPlay.player;
+    log(`${NAMES[w]} wins the trick — leads next.`);
+    trick=[]; lastPlay=null; passes=0;
+    turn=w;
+  } else {
+    turn=(turn+1)%4;
+  }
+  // Skip players who already went out (empty hand)
+  while(phase==='play' && !gameOver && hands[turn].length===0){
+    turn=(turn+1)%4;
+  }
+  if(turn!==0&&phase==='play'&&!gameOver) setTimeout(aiTurn,650);
+  render();
+}
+
+// --- AI ---
+function groupByRank(h){
+  const g={};
+  for(const c of h){ if(isWild(c)) continue; (g[c.r]=g[c.r]||[]).push(c); }
+  return g;
+}
+function aiPickBeats(h, target){
+  // returns cards from h that beat target (cheapest first), or null to pass
+  const cands=[];
+  const g=groupByRank(h);
+  const wilds=h.filter(isWild);
+  const add=(cards)=>{ const set=analyze(cards); if(set&&beats(set,target)) cands.push({cards,set}); };
+  for(const r of Object.keys(g).map(Number)){
+    const grp=g[r];
+    add([grp[0]]);
+    if(grp.length>=2) add(grp.slice(0,2));
+    if(grp.length>=3) add(grp.slice(0,3));
+    // bomb of this rank using wilds if needed
+    if(grp.length>=3 && wilds.length>=4-grp.length && grp.length+wilds.length>=4){
+      add(grp.concat(wilds.slice(0,4-grp.length)));
+    }
+  }
+  const sj=h.filter(c=>c.r===16), bj=h.filter(c=>c.r===17);
+  if(sj.length) add([sj[0]]);
+  if(sj.length>=2) add(sj.slice(0,2));
+  if(bj.length) add([bj[0]]);
+  if(bj.length>=2) add(bj.slice(0,2));
+  if(sj.length+bj.length===4) add(h.filter(c=>c.r>=16));
+  // natural straight flush
+  for(const s of SUITS){
+    const bySuit=h.filter(c=>c.s===s&&c.r<16);
+    const rs=[...new Set(bySuit.map(c=>seqRank(c.r)))].sort((a,b)=>a-b);
+    for(let i=0;i+4<rs.length;i++){
+      let ok=true; for(let k=1;k<5;k++) if(rs[i+k]!==rs[i]+k) ok=false;
+      if(!ok) continue;
+      const cards=[]; let complete=true;
+      for(let k=0;k<5;k++){ const c=bySuit.find(x=>seqRank(x.r)===rs[i]+k); if(c) cards.push(c); else complete=false; }
+      if(complete) add(cards);
+    }
+  }
+  if(!cands.length) return null;
+  const isBombish=x=>x.set.type==='bomb'||x.set.type==='royal'||x.set.type==='sflush';
+  cands.sort((a,b)=>{
+    if(isBombish(a)!==isBombish(b)) return isBombish(a)?1:-1;   // prefer non-bomb answers
+    if(isBombish(a)&&isBombish(b)){
+      if(a.set.len!==b.set.len) return a.set.len-b.set.len;
+      return a.set.rank-b.set.rank;
+    }
+    if(a.cards.length!==b.cards.length) return a.cards.length-b.cards.length;
+    return a.set.rank-b.set.rank;
+  });
+  return cands[0].cards;
+}
+function aiLead(h){
+  const g=groupByRank(h);
+  const ranks=Object.keys(g).map(Number).sort((a,b)=>a-b);
+  // with a small hand, dump low multi-card sets first
+  if(h.length<=8){
+    for(const r of ranks){
+      const grp=g[r];
+      if(grp.length>=2&&grp.length<=3){
+        const set=analyze(grp);
+        if(set&&(set.type==='pair'||set.type==='triple')) return grp.slice(0,grp.length);
+      }
+    }
+  }
+  // otherwise lead the smallest single (never lead wild cards)
+  let pick=null;
+  for(const c of h){ if(isWild(c)) continue; if(!pick||c.r<pick.r) pick=c; }
+  // empty hand (e.g. a stale turn after going out): nothing to lead
+  if(!pick) return null;
+  return [pick];
+}
+function aiTurn(){
+  if(phase!=='play'||turn===0||gameOver) return;
+  // A player who already went out is done — skip straight to the next turn.
+  // (Their queued timer can fire after they emptied their hand.)
+  if(!hands[turn].length){ nextTurn(); return; }
+  const h=hands[turn];
+  let cards;
+  if(!lastPlay){
+    cards=aiLead(h);
+    if(!cards){ nextTurn(); return; }  // nothing to lead (empty hand)
+  } else {
+    cards=aiPickBeats(h,lastPlay.set);
+    if(cards){
+      const set=analyze(cards);
+      const isBomb=set.type==='bomb'||set.type==='royal'||set.type==='sflush';
+      const partnerWinning=lastPlay.player%2===TEAM(turn);
+      // hold bombs unless partner is winning or hand is nearly empty
+      if(isBomb&&!(partnerWinning||h.length<=6)&&Math.random()<0.7) cards=null;
+    }
+  }
+  if(cards){
+    cards.forEach(c=>{ const i=h.indexOf(c); if(i>=0) h.splice(i,1); });
+    doPlay(cards,analyze(cards));
+  } else {
+    log(`${NAMES[turn]} passes.`);
+    passes++;
+    nextTurn();
+  }
+}
+
+// --- hand end & leveling ---
+function endHand(){
+  phase='over';
+  const first=finishOrder[0], second=finishOrder[1], third=finishOrder[2];
+  const winTeam=TEAM(first);
+  let up;
+  if(TEAM(second)===winTeam&&TEAM(third)===winTeam) up=3;   // partner is 二游
+  else if(TEAM(third)===winTeam) up=2;                       // partner is 三游
+  else up=1;                                                 // partner is 下游
+  const prev=levels[winTeam];
+  // must-play-A: from K or Q you can only reach A (14)
+  levels[winTeam]=Math.min(14, prev+up);
+  log(`Team ${winTeam===0?'yours':'theirs'} +${up} levels: ${rankName(prev)} → ${rankName(levels[winTeam])}.`);
+  if(levels[winTeam]===14){
+    gameOver=true;
+    log(`🏆 Team ${winTeam===0?'yours':'theirs'} reached A and wins the game! Click New Game to restart.`);
+  }
+  render();
+}
+
+// --- hint ---
+function hint(){
+  if(turn!==0||phase!=='play') return;
+  const h=hands[0];
+  const cards=!lastPlay?aiLead(h):aiPickBeats(h,lastPlay.set);
+  document.querySelectorAll('.card.sel').forEach(el=>el.classList.remove('sel'));
+  if(cards){
+    cards.forEach(c=>{ const i=h.indexOf(c); if(i>=0){ const el=document.querySelector(`.card[data-i="${i}"]`); if(el) el.classList.add('sel'); } });
+  } else log('Hint: no beating play found — pass.');
+}
+
+// --- render ---
+function render(){
+  document.getElementById('handnum').textContent=handNum;
+  document.getElementById('lvl0').textContent=rankName(levels[0]);
+  document.getElementById('lvl1').textContent=rankName(levels[1]);
+  document.getElementById('lvlcard').textContent=rankName(levels[0]);
+  document.getElementById('wild').textContent=rankName(wildCard.r)+wildCard.s;
+  const s=document.getElementById('seats'); s.innerHTML='';
+  for(let i=0;i<4;i++){
+    const d=document.createElement('div'); d.className='seat'+(i===0?' you':'');
+    const fin=finishOrder.includes(i)?` <span class="fin">${FINISH_LABEL[finishOrder.indexOf(i)]}</span>`:'';
+    d.innerHTML=`${NAMES[i]} (${i%2===0?'Your team':'Opponents'}) — ${hands[i].length} cards${fin}${i===turn&&phase==='play'?' • turn':''}`;
+    s.appendChild(d);
+  }
+  const tc=document.getElementById('table-cards'); tc.innerHTML='';
+  for(let i=0;i<4;i++){
+    const p=trick.find(t=>t.player===i);
+    const d=document.createElement('div'); d.className='played';
+    const who=document.createElement('div'); who.className='who'; who.textContent=NAMES[i];
+    d.appendChild(who);
+    const cs=document.createElement('div'); cs.className='cards';
+    if(p){
+      for(const c of p.cards){
+        const m=document.createElement('div');
+        m.className='mini'+((c.s==='♥'||c.s==='♦')?' red':'');
+        m.innerHTML=`<span>${LABEL[c.r]||c.r}</span><span>${c.s}</span>`;
+        cs.appendChild(m);
+      }
+    } else if(lastPlay&&i!==lastPlay.player){
+      const m=document.createElement('div'); m.className='mini'; m.textContent='—';
+      cs.appendChild(m); d.classList.add('passed');
+    }
+    d.appendChild(cs); tc.appendChild(d);
+  }
+  const hand=document.getElementById('hand'); hand.innerHTML='';
+  hands[0].forEach((c,i)=>{
+    const el=document.createElement('div');
+    el.className='card'+((c.s==='♥'||c.s==='♦')?' red':'')+(isWild(c)?' wild':'');
+    el.dataset.i=i;
+    el.innerHTML=`<span>${LABEL[c.r]||c.r}</span><span>${c.s}</span>`;
+    el.onclick=()=>{
+      if(turn===0&&phase==='play'){
+        el.classList.toggle('sel');
+        // refresh Play/Pass button state after selection changes
+        document.getElementById('btn-play').disabled=!(turn===0&&phase==='play'&&selected().length);
+      }
+    };
+    hand.appendChild(el);
+  });
+  document.getElementById('btn-play').disabled=!(turn===0&&phase==='play'&&selected().length);
+  document.getElementById('btn-pass').disabled=!(turn===0&&phase==='play'&&lastPlay&&lastPlay.player!==0);
+  document.getElementById('btn-hint').disabled=!(turn===0&&phase==='play');
+}
+document.getElementById('btn-play').onclick=play;
+document.getElementById('btn-pass').onclick=pass;
+document.getElementById('btn-hint').onclick=hint;
+document.getElementById('btn-new').onclick=()=>{
+  if(gameOver){ levels=[2,2]; handNum=0; gameOver=false; document.getElementById('log').innerHTML=''; log('New game. Levels reset to 2.'); }
+  handNum++; deal();
+};
+deal();
+</script>
+</body>
+</html>

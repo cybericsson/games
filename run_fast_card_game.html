@@ -1,0 +1,3510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pao De Kuai (跑得快) — Run Fast Card Game</title>
+<style>
+  :root {
+    --felt-center: #125447;
+    --felt-edge: #072922;
+    --gold: #f0c75e;
+    --gold-bright: #ffe082;
+    --accent: #ef4444;
+    --panel: rgba(5, 22, 18, 0.58);
+    --panel-border: rgba(240, 199, 94, 0.32);
+    --card-w: 66px;
+    --card-h: 96px;
+    --play-card-w: 54px;
+    --play-card-h: 78px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(ellipse at 50% 42%, var(--felt-center) 0%, var(--felt-edge) 100%);
+    color: #f8fafc;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 14px 28px;
+    user-select: none;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Header & top bar */
+  .topbar {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .brand h1 {
+    font-size: 1.45rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-shadow: 0 2px 6px rgba(0,0,0,.55);
+  }
+
+  .brand .subtitle {
+    font-size: .82rem;
+    opacity: .82;
+    letter-spacing: 1px;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: .83rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill strong { color: var(--gold); }
+
+  button {
+    font-family: inherit;
+    font-weight: 700;
+    font-size: .88rem;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 18px;
+    cursor: pointer;
+    background: var(--gold);
+    color: #1a1a1a;
+    box-shadow: 0 3px 8px rgba(0,0,0,.38);
+    transition: transform .1s ease, filter .12s ease, opacity .12s ease;
+  }
+
+  button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.07);
+  }
+
+  button:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  button:disabled {
+    opacity: .36;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  button.secondary {
+    background: rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+  }
+
+  button.secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  button.small {
+    padding: 5px 12px;
+    font-size: .8rem;
+  }
+
+  button.primary-glow {
+    background: linear-gradient(135deg, #ffd86b, #e6b43c);
+    color: #18181b;
+  }
+
+  /* Main 4-player game board */
+  .board {
+    width: 100%;
+    max-width: 1120px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid rgba(240, 199, 94, 0.25);
+    border-radius: 20px;
+    padding: 14px;
+    display: grid;
+    grid-template-rows: auto minmax(230px, 1fr) auto;
+    grid-template-columns: 168px 1fr 168px;
+    grid-template-areas:
+      "nw north ne"
+      "west arena east"
+      "south south south";
+    gap: 10px;
+    position: relative;
+    box-shadow: inset 0 0 50px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.35);
+  }
+
+  .seat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+
+  .seat.active-turn {
+    border-color: var(--gold);
+    box-shadow: 0 0 16px rgba(240, 199, 94, 0.42);
+    background: rgba(240, 199, 94, 0.11);
+  }
+
+  .seat-north { grid-area: north; flex-direction: row; justify-self: center; min-width: 270px; gap: 14px; }
+  .seat-west  { grid-area: west; align-self: center; width: 100%; }
+  .seat-east  { grid-area: east; align-self: center; width: 100%; }
+
+  .corner-info {
+    font-size: .76rem;
+    opacity: .8;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .corner-nw { grid-area: nw; justify-content: flex-start; }
+  .corner-ne { grid-area: ne; align-items: flex-end; text-align: right; }
+
+  .avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 2px solid rgba(240, 199, 94, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+  }
+
+  .seat-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .seat-north .seat-meta { align-items: flex-start; }
+
+  .seat-name {
+    font-weight: 700;
+    font-size: .9rem;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .seat-stats {
+    font-size: .78rem;
+    color: #cbd5e1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .card-count-badge {
+    background: rgba(0, 0, 0, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    font-size: .8rem;
+  }
+
+  .card-count-badge.danger {
+    background: rgba(220, 38, 38, 0.85);
+    border-color: #fca5a5;
+    color: #fff;
+    animation: pulseWarn .9s infinite alternate;
+  }
+
+  @keyframes pulseWarn {
+    from { transform: scale(1); }
+    to   { transform: scale(1.08); }
+  }
+
+  /* Mini card backs stack for AI hands */
+  .mini-fan {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 30px;
+    margin-top: 2px;
+  }
+
+  .mini-back {
+    width: 18px;
+    height: 26px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(45deg, #1d4ed8, #1d4ed8 3px, #1e3a8a 3px, #1e3a8a 6px);
+    border: 1.5px solid #e2e8f0;
+    margin-left: -11px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.45);
+  }
+  .mini-back:first-child { margin-left: 0; }
+
+  /* Center trick arena */
+  .arena {
+    grid-area: arena;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1fr 1.25fr 1fr;
+    grid-template-areas:
+      ". slot-north ."
+      "slot-west center-banner slot-east"
+      ". slot-south .";
+    align-items: center;
+    justify-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 16px;
+    background: radial-gradient(ellipse at center, rgba(255,255,255,.05) 0%, rgba(0,0,0,.16) 100%);
+    border: 1px dashed rgba(240, 199, 94, 0.22);
+    min-height: 250px;
+  }
+
+  .play-slot {
+    min-height: 82px;
+    min-width: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .slot-north { grid-area: slot-north; }
+  .slot-west  { grid-area: slot-west; }
+  .slot-east  { grid-area: slot-east; }
+  .slot-south { grid-area: slot-south; }
+
+  .center-banner {
+    grid-area: center-banner;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(240, 199, 94, 0.24);
+    max-width: 280px;
+  }
+
+  #status-text {
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+
+  #beat-info {
+    font-size: .78rem;
+    color: #cbd5e1;
+  }
+
+  .turn-timer {
+    font-size: .84rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-top: 2px;
+  }
+
+  .turn-timer.warn {
+    color: #ef4444;
+    font-weight: 800;
+  }
+
+  .pass-tag {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #cbd5e1;
+    font-weight: 700;
+    font-size: .78rem;
+    letter-spacing: 1.5px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+
+  .combo-tag {
+    font-size: .73rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: var(--gold);
+    border: 1px solid rgba(240, 199, 94, 0.35);
+    white-space: nowrap;
+  }
+
+  .combo-tag.bomb-tag {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    color: #fff;
+    border-color: #fde047;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+    animation: popIn .25s ease-out;
+  }
+
+  .combo-tag.sf-tag {
+    background: linear-gradient(135deg, #7c3aed, #2563eb);
+    color: #fff;
+    border-color: #93c5fd;
+    box-shadow: 0 0 14px rgba(96, 165, 250, 0.7);
+    animation: popIn .25s ease-out;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .played-cards {
+    display: flex;
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+
+  .played-cards .card {
+    width: var(--play-card-w);
+    height: var(--play-card-h);
+    margin-left: -24px;
+    cursor: default;
+    animation: dealPlay .2s ease-out;
+  }
+  .played-cards .card:first-child { margin-left: 0; }
+
+  @keyframes dealPlay {
+    from { transform: translateY(-10px) scale(0.92); opacity: 0; }
+    to   { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  /* South / Human Player Section */
+  .south-zone {
+    grid-area: south;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-top: 6px;
+  }
+
+  .player-toolbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 6px;
+  }
+
+  .player-badge {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .player-badge.active-turn {
+    border-color: var(--gold);
+    box-shadow: 0 0 14px rgba(240, 199, 94, 0.42);
+    background: rgba(240, 199, 94, 0.13);
+  }
+
+  .controls-bar {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  #selection-preview {
+    font-size: .83rem;
+    min-height: 1.5em;
+    padding: 3px 13px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.38);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  #selection-preview.valid {
+    color: #86efac;
+    border-color: rgba(134, 239, 172, 0.5);
+  }
+  #selection-preview.invalid {
+    color: #fca5a5;
+    border-color: rgba(252, 165, 165, 0.45);
+  }
+
+  /* Player hand cards */
+  .hand-wrap {
+    width: 100%;
+    min-height: calc(var(--card-h) + 26px);
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    padding: 18px 10px 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+
+  .hand-cards {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .card {
+    width: var(--card-w);
+    height: var(--card-h);
+    background: linear-gradient(180deg, #ffffff 0%, #f4f5f7 100%);
+    color: #111827;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    position: relative;
+    box-shadow: -2px 3px 7px rgba(0,0,0,.42);
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+  }
+
+  .hand-cards .card {
+    margin-left: -34px;
+  }
+  .hand-cards .card:first-child {
+    margin-left: 0;
+  }
+
+  .hand-cards .card:hover {
+    transform: translateY(-7px);
+  }
+
+  .hand-cards .card.selected {
+    transform: translateY(-18px);
+    border: 2px solid var(--gold);
+    box-shadow: 0 8px 16px rgba(0,0,0,.55), 0 0 10px rgba(240, 199, 94, 0.6);
+    background: linear-gradient(180deg, #fffdf2 0%, #fef9c3 100%);
+  }
+
+  .card.drag-hover {
+    filter: brightness(0.93);
+  }
+
+  .card.red { color: #c8102e; }
+  .card.joker-black { color: #1e293b; }
+  .card.joker-red { color: #dc2626; }
+
+  .card .corner {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.02;
+    font-weight: 800;
+    font-size: .92rem;
+  }
+
+  .card .corner .suit-sm {
+    font-size: .82rem;
+    margin-top: 1px;
+  }
+
+  .card .corner-br {
+    position: absolute;
+    bottom: 5px;
+    right: 5px;
+    transform: rotate(180deg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.02;
+    font-weight: 800;
+    font-size: .85rem;
+  }
+
+  .card .pip-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.9rem;
+    opacity: .9;
+    pointer-events: none;
+  }
+
+  .played-cards .card .corner { font-size: .78rem; top: 4px; left: 4px; }
+  .played-cards .card .corner .suit-sm { font-size: .7rem; }
+  .played-cards .card .corner-br { display: none; }
+  .played-cards .card .pip-center { font-size: 1.45rem; }
+
+  .card .joker-tag {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: .56rem;
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .played-cards .card .joker-tag { font-size: .46rem; top: 4px; left: 3px; }
+
+  /* Round result modal overlay */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.68);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal {
+    background: linear-gradient(180deg, #0f3d33 0%, #07221c 100%);
+    border: 2px solid var(--gold);
+    border-radius: 18px;
+    max-width: 480px;
+    width: 100%;
+    padding: 22px 24px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.65);
+    text-align: center;
+    margin: auto;
+  }
+
+  .modal h2 {
+    color: var(--gold);
+    font-size: 1.5rem;
+    margin-bottom: 6px;
+  }
+
+  .modal p {
+    font-size: .92rem;
+    color: #e2e8f0;
+    margin-bottom: 14px;
+  }
+
+  .score-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 18px;
+    font-size: .88rem;
+  }
+
+  .score-table th, .score-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(255,255,255,.14);
+    text-align: left;
+  }
+  .score-table th { color: var(--gold); }
+  .score-table tr.winner-row td { color: #86efac; font-weight: 700; }
+
+  .seat.inactive-seat {
+    opacity: 0.42;
+    border-style: dashed;
+  }
+
+  .online-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #22c55e;
+    box-shadow: 0 0 6px #22c55e;
+  }
+  .online-dot.offline {
+    background: #94a3b8;
+    box-shadow: none;
+  }
+
+  /* LAN Lobby Modal */
+  .lobby-modal {
+    max-width: 680px;
+    text-align: left;
+  }
+
+  .lobby-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .lan-url-box {
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(240, 199, 94, 0.38);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: .85rem;
+  }
+
+  .lan-url-box code {
+    color: var(--gold-bright);
+    font-weight: 700;
+    font-size: .92rem;
+    background: rgba(255,255,255,.08);
+    padding: 3px 8px;
+    border-radius: 6px;
+    user-select: all;
+  }
+
+  .lobby-inputs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+
+  .lobby-inputs label {
+    font-size: .82rem;
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .lobby-inputs input {
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: .88rem;
+    width: 145px;
+    user-select: text;
+  }
+
+  .seats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .lobby-seat-card {
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .lobby-seat-card.you-seat {
+    border-color: var(--gold);
+    background: rgba(240, 199, 94, 0.12);
+  }
+
+  .lobby-seat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .lobby-seat-who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: .9rem;
+  }
+
+  .lobby-seat-dir {
+    font-size: .74rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--gold);
+    opacity: .9;
+  }
+
+  .lobby-seat-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .lobby-presets {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,.12);
+  }
+
+  .lobby-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #lobby-error {
+    color: #fca5a5;
+    font-size: .83rem;
+    min-height: 1.2em;
+    margin-bottom: 6px;
+  }
+
+  /* Quick Emote / Chat Bar */
+  .emote-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 2px;
+  }
+
+  .emote-btn {
+    padding: 3px 10px;
+    font-size: .76rem;
+    background: rgba(0, 0, 0, 0.35);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,.16);
+    box-shadow: none;
+  }
+
+  #chat-toast {
+    font-size: .8rem;
+    color: #fde68a;
+    background: rgba(0, 0, 0, 0.45);
+    padding: 3px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(240,199,94,.28);
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    .seats-grid { grid-template-columns: 1fr; }
+  }
+
+  .hidden { display: none !important; }
+
+  /* Collapsible manual */
+  #manual {
+    width: 100%;
+    max-width: 1120px;
+    margin-top: 18px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  #manual summary {
+    cursor: pointer;
+    padding: 12px 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--gold);
+    list-style: none;
+  }
+  #manual summary::before { content: "📖 "; }
+  #manual[open] summary { border-bottom: 1px solid rgba(240, 199, 94, 0.25); }
+
+  .manual-body {
+    padding: 16px 20px;
+    font-size: .9rem;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+
+  .manual-body h3 {
+    color: var(--gold);
+    font-size: .95rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 14px 0 6px;
+  }
+  .manual-body h3:first-child { margin-top: 0; }
+  .manual-body ul { padding-left: 20px; }
+  .manual-body li { margin-bottom: 4px; }
+  .manual-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-top: 6px;
+  }
+
+  /* Responsive mobile layout */
+  @media (max-width: 820px) {
+    :root {
+      --card-w: 54px;
+      --card-h: 80px;
+      --play-card-w: 44px;
+      --play-card-h: 64px;
+    }
+    body {
+      padding: 10px 8px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+    .board {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto minmax(200px, auto) auto;
+      grid-template-areas:
+        "north north"
+        "west east"
+        "arena arena"
+        "south south";
+      padding: 10px;
+    }
+    .corner-nw, .corner-ne { display: none; }
+    .seat-north { min-width: 0; width: 100%; justify-content: center; }
+    .hand-cards .card { margin-left: -30px; }
+    .hand-wrap {
+      justify-content: flex-start;
+      padding-bottom: 10px;
+    }
+    .hand-cards { margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <a href="card_hub.html" id="hub-link" style="color:var(--gold);text-decoration:none;font-size:.85rem;">&larr; Hub</a>
+      <h1>PAO DE KUAI • 跑得快</h1>
+      <span class="subtitle" id="mode-badge">2 Decks (108 Cards) • Home LAN &amp; Solo</span>
+    </div>
+    <div class="top-actions">
+      <div class="pill">Round: <strong id="round-num">1</strong></div>
+      <div class="pill"><span id="score-label">Your Score: </span><strong id="human-score-top">0</strong></div>
+      <button id="btn-lobby" class="secondary small">🌐 LAN Lobby</button>
+      <button id="btn-music" class="secondary small">🔇 Music: Off</button>
+      <button id="btn-sfx" class="secondary small">🔊 SFX: On</button>
+      <button id="btn-logout" class="secondary small hidden">🔒 Lock</button>
+      <button id="btn-lang" class="secondary small" title="Switch language / 切换语言">中文</button>
+      <button id="btn-restart" class="small">New Game</button>
+    </div>
+  </header>
+
+  <main class="board">
+    <div class="corner-info corner-nw">
+      <span id="rank-info">Rank: 3 → A → 2 → SJ → BJ</span>
+      <span id="cards-each-info">27 cards each • First to 0 wins</span>
+    </div>
+
+    <!-- Visual Top Seat (Relative Pos 2) -->
+    <section class="seat seat-north" id="seat-2">
+      <div class="avatar" id="avatar-2">🦊</div>
+      <div class="seat-meta">
+        <div class="seat-name" id="name-2">AI Li (North)</div>
+        <div class="seat-stats">
+          <span class="card-count-badge" id="count-2">27 cards</span>
+          <span>Score: <strong id="score-2">0</strong></span>
+        </div>
+        <div class="mini-fan" id="fan-2"></div>
+      </div>
+    </section>
+
+    <div class="corner-info corner-ne">
+      <span id="bomb-info-1">Bombs: 4/5-Kind &lt; Straight Flush</span>
+      <span id="bomb-info-2">&lt; 6/7/8-Kind &lt; 4-Joker Bomb</span>
+    </div>
+
+    <!-- Visual Left Seat (Relative Pos 3) -->
+    <section class="seat seat-west" id="seat-3">
+      <div class="avatar" id="avatar-3">🐼</div>
+      <div class="seat-meta">
+        <div class="seat-name" id="name-3">AI Wu (West)</div>
+        <div class="seat-stats">
+          <span class="card-count-badge" id="count-3">27 cards</span>
+        </div>
+        <div class="seat-stats">Score: <strong id="score-3">0</strong></div>
+        <div class="mini-fan" id="fan-3"></div>
+      </div>
+    </section>
+
+    <!-- Center Trick Arena -->
+    <section class="arena">
+      <div class="play-slot slot-north" id="slot-2"></div>
+      <div class="play-slot slot-west" id="slot-3"></div>
+
+      <div class="center-banner">
+        <div id="status-text">Dealing cards…</div>
+        <div id="beat-info">Free lead — play any valid combination</div>
+        <div id="turn-timer" class="turn-timer hidden"></div>
+      </div>
+
+      <div class="play-slot slot-east" id="slot-1"></div>
+      <div class="play-slot slot-south" id="slot-0"></div>
+    </section>
+
+    <!-- Visual Right Seat (Relative Pos 1) -->
+    <section class="seat seat-east" id="seat-1">
+      <div class="avatar" id="avatar-1">🐯</div>
+      <div class="seat-meta">
+        <div class="seat-name" id="name-1">AI Zhang (East)</div>
+        <div class="seat-stats">
+          <span class="card-count-badge" id="count-1">27 cards</span>
+        </div>
+        <div class="seat-stats">Score: <strong id="score-1">0</strong></div>
+        <div class="mini-fan" id="fan-1"></div>
+      </div>
+    </section>
+
+    <!-- Visual Bottom Seat (Relative Pos 0 — You) -->
+    <section class="south-zone">
+      <div class="player-toolbar">
+        <div class="player-badge" id="seat-0">
+          <span id="avatar-0">🧑‍🎓</span>
+          <strong id="name-0">You (South)</strong>
+          <span class="card-count-badge" id="count-0">27 cards</span>
+          <span style="font-size:.82rem;">Score: <strong id="score-0" style="color:var(--gold);">0</strong></span>
+        </div>
+
+        <div id="selection-preview">Click or drag across cards to select a combination</div>
+
+        <button id="btn-sort" class="secondary small">Sort: By Rank</button>
+      </div>
+
+      <div class="controls-bar">
+        <button id="btn-play" class="primary-glow" disabled>Play Cards</button>
+        <button id="btn-hint" class="secondary" disabled>💡 Hint</button>
+        <button id="btn-pass" class="secondary" disabled>Pass</button>
+        <button id="btn-clear" class="secondary" disabled>Clear</button>
+      </div>
+
+      <div class="emote-bar hidden" id="emote-bar">
+        <button class="emote-btn" data-emote="👏 Nice play!" data-emote-zh="👏 好牌！">👏 Nice</button>
+        <button class="emote-btn" data-emote="💣 Bomb incoming!" data-emote-zh="💣 炸弹来了！">💣 Bomb!</button>
+        <button class="emote-btn" data-emote="😱 Oh no!" data-emote-zh="😱 不会吧！">😱 Wow</button>
+        <button class="emote-btn" data-emote="🏃 Hurry up!" data-emote-zh="🏃 快点！">🏃 Hurry</button>
+        <span id="chat-toast" class="hidden"></span>
+      </div>
+
+      <div class="hand-wrap">
+        <div class="hand-cards" id="human-hand"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LAN Multiplayer Lobby Modal -->
+  <div class="modal-backdrop hidden" id="lobby-modal">
+    <div class="modal lobby-modal">
+      <div class="lobby-header">
+        <div>
+          <h2 style="margin-bottom:2px;">🌐 Home LAN Multiplayer Lobby</h2>
+          <span style="font-size:.82rem; color:#cbd5e1;" id="lobby-conn-status">Connecting to LAN server…</span>
+        </div>
+        <button id="btn-offline-solo" class="secondary small">Play Offline Solo</button>
+      </div>
+
+      <div class="lan-url-box" id="lan-url-box">
+        <div>
+          <div id="lan-url-note" style="font-size:.76rem; color:#cbd5e1; margin-bottom:3px;">Open this URL on other home PCs, laptops, or tablets:</div>
+          <code id="lan-share-url">http://localhost:8080</code>
+        </div>
+        <button id="btn-copy-url" class="secondary small">📋 Copy Link</button>
+      </div>
+
+      <div class="lobby-inputs">
+        <label>
+          <span id="lbl-your-name">Your Name:</span>
+          <input type="text" id="inp-player-name" maxlength="18" placeholder="Enter nickname">
+        </label>
+        <label>
+          <span id="lbl-room">Room:</span>
+          <input type="text" id="inp-room-id" maxlength="12" value="HOME" style="width:92px; text-transform:uppercase;">
+        </label>
+        <button id="btn-save-profile" class="secondary small">Update Name / Room</button>
+      </div>
+
+      <div class="seats-grid" id="lobby-seats-grid"></div>
+
+      <div class="lobby-presets">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-fill-ai" class="secondary small">🤖 Fill Empty Seats with AI</button>
+          <button id="btn-no-ai" class="secondary small">🧑 Humans Only (No AI)</button>
+        </div>
+        <span style="font-size:.8rem; color:#cbd5e1;" id="lobby-seat-summary">2+ players needed</span>
+      </div>
+
+      <div id="lobby-error"></div>
+
+      <div class="lobby-footer">
+        <button id="btn-close-lobby" class="secondary small hidden">Back to Active Table</button>
+        <button id="btn-start-lan" class="primary-glow">▶ Start LAN Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Round Summary Modal -->
+  <div class="modal-backdrop hidden" id="round-modal">
+    <div class="modal">
+      <h2 id="modal-title">Round Complete!</h2>
+      <p id="modal-subtitle"></p>
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th id="th-player">Player</th>
+            <th id="th-cards-left">Cards Left</th>
+            <th id="th-round-pts">Round Pts</th>
+            <th id="th-total">Total</th>
+          </tr>
+        </thead>
+        <tbody id="modal-tbody"></tbody>
+      </table>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-modal-lobby" class="secondary hidden">🌐 Table Setup / Players</button>
+        <button id="btn-next-round" class="primary-glow">Next Round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instruction Manual -->
+  <details id="manual">
+    <summary id="manual-summary">HOW TO PLAY, LAN MULTIPLAYER &amp; COMBINATION RULES (PAO DE KUAI)</summary>
+    <div class="manual-body">
+      <div class="manual-grid" data-lang="en">
+        <div>
+          <h3>Home LAN Multiplayer (With or Without AI)</h3>
+          <ul>
+            <li>Run <code>python3 run_fast_lan_server.py</code> on one home PC to host.</li>
+            <li>Open the displayed <strong>Home LAN URL</strong> (e.g. <code>http://192.168.x.x:8080</code>) on any PC, laptop, iPad, or phone on your home Wi-Fi.</li>
+            <li><strong>With AI or No AI:</strong> Click <strong>🧑 Humans Only (No AI)</strong> to play 2–4 humans head-to-head, or <strong>🤖 Fill Empty Seats with AI</strong> (or toggle individual seats) to mix humans and AI bots!</li>
+          </ul>
+
+          <h3>Card Rank (Low → High)</h3>
+          <p><strong>3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; 2 &lt; Small Joker &lt; Big Joker</strong></p>
+          <p style="margin-top:4px; opacity:.85;">Each active player receives <strong>27 cards</strong> from 2 full 54-card decks (108 cards). <strong>2</strong> and <strong>Jokers</strong> cannot be used inside Straights, Straight Flushes, Consecutive Pairs, or Airplanes.</p>
+        </div>
+
+        <div>
+          <h3>Standard Combinations</h3>
+          <ul>
+            <li><strong>Single:</strong> Any 1 card (e.g. <code>K♠</code>).</li>
+            <li><strong>Double (Pair):</strong> 2 cards of equal rank (e.g. <code>9♥ 9♣</code> or 2 identical Jokers).</li>
+            <li><strong>Triple:</strong> 3 cards of equal rank (e.g. <code>J♠ J♥ J♦</code>).</li>
+            <li><strong>Triple + Single:</strong> 3 of a kind + any 1 kicker (4 cards).</li>
+            <li><strong>Triple + Double (Full House):</strong> 3 of a kind + any pair (5 cards, ranked by the triple).</li>
+            <li><strong>Straight:</strong> 5+ consecutive single cards from <code>3</code> up to <code>A</code> (e.g. <code>6-7-8-9-10</code>).</li>
+            <li><strong>Consecutive Pairs:</strong> 2+ consecutive pairs from <code>3</code> to <code>A</code> (e.g. <code>77-88</code> or <code>99-1010-JJ</code>).</li>
+            <li><strong>Airplane:</strong> 2+ consecutive triples (`3–A`), played pure or with matching single wings or pair wings.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3>Bombs &amp; Straight Flushes</h3>
+          <p>Bombs beat <strong>any</strong> standard combination and follow this power hierarchy (low → high):</p>
+          <ul>
+            <li><strong>1. 4-of-a-Kind Bomb:</strong> 4 cards of the same rank (e.g. <code>8-8-8-8</code>).</li>
+            <li><strong>2. 5-of-a-Kind Bomb:</strong> 5 cards of the same rank.</li>
+            <li><strong>3. 5-Card Straight Flush:</strong> 5 consecutive cards of the <strong>exact same suit</strong> (`3–A`).</li>
+            <li><strong>4. 6-of-a-Kind Bomb</strong> &lt; <strong>6-Card Straight Flush</strong> &lt; <strong>7-of-a-Kind</strong> &lt; <strong>7+ Straight Flush</strong> &lt; <strong>8-of-a-Kind</strong>.</li>
+            <li><strong>5. Four-Joker Bomb (天王炸):</strong> All 4 Jokers (<code>SJ + SJ + BJ + BJ</code>) — unbeatable!</li>
+          </ul>
+        </div>
+      </div>
+      <div class="manual-grid hidden" data-lang="zh">
+        <div>
+          <h3>家庭局域网多人对战（可带 AI 或纯真人）</h3>
+          <ul>
+            <li>在家中任意一台电脑上运行 <code>python3 run_fast_lan_server.py</code> 作为主机。</li>
+            <li>在家庭 Wi-Fi 下的任何电脑、笔记本、iPad 或手机上打开显示的<strong>局域网网址</strong>（例如 <code>http://192.168.x.x:8080</code>）。</li>
+            <li><strong>带 AI 或纯真人：</strong>点击 <strong>🧑 仅真人（无 AI）</strong>进行 2–4 名真人对战，或点击 <strong>🤖 用 AI 填满空位</strong>（也可单独切换座位）混合真人与 AI 机器人！</li>
+          </ul>
+
+          <h3>牌的大小（从小到大）</h3>
+          <p><strong>3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; 2 &lt; 小王 &lt; 大王</strong></p>
+          <p style="margin-top:4px; opacity:.85;">每位活跃玩家从两副完整 54 张牌（共 108 张）中各发 <strong>27 张</strong>。<strong>2</strong> 和 <strong>王</strong>不能用于顺子、同花顺、连对或飞机。</p>
+        </div>
+
+        <div>
+          <h3>基本牌型</h3>
+          <ul>
+            <li><strong>单张：</strong>任意 1 张牌（如 <code>K♠</code>）。</li>
+            <li><strong>对子：</strong>2 张同点数牌（如 <code>9♥ 9♣</code> 或两张相同的王）。</li>
+            <li><strong>三张：</strong>3 张同点数牌（如 <code>J♠ J♥ J♦</code>）。</li>
+            <li><strong>三带一：</strong>三张 + 任意 1 张单牌（共 4 张）。</li>
+            <li><strong>三带对（葫芦）：</strong>三张 + 任意对子（共 5 张，按三张部分比大小）。</li>
+            <li><strong>顺子：</strong>5 张及以上连续单牌，从 <code>3</code> 到 <code>A</code>（如 <code>6-7-8-9-10</code>）。</li>
+            <li><strong>连对：</strong>2 组及以上连续对子，从 <code>3</code> 到 <code>A</code>（如 <code>77-88</code> 或 <code>99-1010-JJ</code>）。</li>
+            <li><strong>飞机：</strong>2 组及以上连续三张（<code>3–A</code>），可纯飞机、带单翅或带对翅。</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3>炸弹与同花顺</h3>
+          <p>炸弹可以压过<strong>任何</strong>普通牌型，威力从小到大依次为：</p>
+          <ul>
+            <li><strong>1. 四张炸：</strong>4 张同点数牌（如 <code>8-8-8-8</code>）。</li>
+            <li><strong>2. 五张炸：</strong>5 张同点数牌。</li>
+            <li><strong>3. 五张同花顺：</strong>5 张<strong>完全同花色</strong>的连续牌（<code>3–A</code>）。</li>
+            <li><strong>4. 六张炸</strong> &lt; <strong>六张同花顺</strong> &lt; <strong>七张炸</strong> &lt; <strong>七张以上同花顺</strong> &lt; <strong>八张炸</strong>。</li>
+            <li><strong>5. 四王炸（天王炸）：</strong>全部 4 张王（<code>小王 + 小王 + 大王 + 大王</code>）— 无敌！</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </details>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Constants & Card Helpers ----
+  const SUITS = ['♦', '♣', '♥', '♠'];
+  const RANKS = [
+    { label: '3',  val: 3 },
+    { label: '4',  val: 4 },
+    { label: '5',  val: 5 },
+    { label: '6',  val: 6 },
+    { label: '7',  val: 7 },
+    { label: '8',  val: 8 },
+    { label: '9',  val: 9 },
+    { label: '10', val: 10 },
+    { label: 'J',  val: 11 },
+    { label: 'Q',  val: 12 },
+    { label: 'K',  val: 13 },
+    { label: 'A',  val: 14 },
+    { label: '2',  val: 15 }
+  ];
+  const VAL_TO_LABEL = {
+    3:'3', 4:'4', 5:'5', 6:'6', 7:'7', 8:'8', 9:'9', 10:'10',
+    11:'J', 12:'Q', 13:'K', 14:'A', 15:'2', 16:'SJ', 17:'BJ'
+  };
+
+  const PLAYERS = [
+    { id: 0, name: 'You',       isHuman: true  },
+    { id: 1, name: 'AI Zhang',  isHuman: false },
+    { id: 2, name: 'AI Li',     isHuman: false },
+    { id: 3, name: 'AI Wu',     isHuman: false }
+  ];
+  const AI_NAMES_ZH = ['你', 'AI 张', 'AI 李', 'AI 吴'];
+  const playerName = idx => lang === 'zh' ? AI_NAMES_ZH[idx] : PLAYERS[idx].name;
+
+  const $ = id => document.getElementById(id);
+
+  // ---- i18n (English / Mandarin Chinese) ----
+  const I18N = {
+    en: {
+      langBtn: '中文',
+      musicOff: '🔇 Music: Off', musicOn: '🔊 Music: On',
+      sfxOn: '🔊 SFX: On', sfxOff: '🔇 SFX: Off',
+      sortRank: 'Sort: By Rank', sortGroup: 'Sort: By Group',
+      play: 'Play Cards', hint: '💡 Hint', pass: 'Pass', clear: 'Clear',
+      newGame: 'New Game', lock: '🔒 Lock', lobby: '🌐 LAN Lobby',
+      rankInfo: 'Rank: 3 → A → 2 → SJ → BJ',
+      bombInfo: 'Bombs: 4/5-Kind < Straight Flush',
+      bombInfo2: '< 6/7/8-Kind < 4-Joker Bomb',
+      cardsEach: '27 cards each • First to 0 wins',
+      offlineInfo: 'Offline Solo • 4 Players (27 cards each)',
+      dealing: 'Dealing cards…',
+      freeLead: 'Free lead — play any valid combination',
+      yourTurn: 'Your turn!',
+      turnOf: name => `${name}'s turn…`,
+      toBeat: (name, label) => `To beat: ${name}'s ${label}`,
+      youStart: 'You start the round!',
+      startsRound: name => `${name} starts the round…`,
+      everyonePassedYou: 'Everyone passed — your free lead!',
+      everyonePassed: name => `Everyone passed — ${name} leads next`,
+      youWonRound: '🎉 You shed all cards and won the round!',
+      wonRound: name => `${name} won the round!`,
+      roundComplete: n => `Round ${n} complete`,
+      victory: '🏆 Victory — You Ran Fastest!',
+      winsRound: (name, n) => `${name} Wins Round ${n}`,
+      youEarned: pts => `You earned +${pts} points from opponents' remaining cards!`,
+      youHad: (cnt, delta) => `You had ${cnt} card${cnt === 1 ? '' : 's'} remaining (${delta} pts).`,
+      shutout: ' (2× Shutout)',
+      cardsLeft: 'Cards Left', roundPts: 'Round Pts', total: 'Total', player: 'Player',
+      nextRound: 'Next Round', tableSetup: '🌐 Table Setup / Players',
+      waitingLobby: 'Waiting in LAN Lobby…',
+      configureLobby: 'Configure players & AI in the Lobby',
+      spectating: 'Spectating — open LAN Lobby to claim a seat for the next round',
+      noBeatPass: 'No combination can beat the table — click Pass',
+      yourLeadSel: 'Your lead! Select cards or click Hint',
+      selToBeat: 'Select cards to beat the table or click Hint',
+      preSelect: 'Click or drag across cards to pre-select',
+      notValid: n => `${n} card${n > 1 ? 's' : ''} selected — not a valid combination`,
+      ready: label => `Ready: ${label}`,
+      playable: label => `✓ Playable: ${label}`,
+      doesNotBeat: (label, target) => `${label} — does not beat ${target}`,
+      noValidPlay: 'No valid beating play in hand — click Pass',
+      passTag: 'Pass',
+      lobbyTitle: '🌐 Home LAN Multiplayer Lobby',
+      offlineSolo: 'Play Offline Solo',
+      copyLink: '📋 Copy Link', copied: '✓ Copied!',
+      openUrlNote: 'Open this URL on other home PCs, laptops, or tablets:',
+      yourName: 'Your Name:', room: 'Room:',
+      nickname: 'Enter nickname',
+      updateProfile: 'Update Name / Room',
+      fillAi: '🤖 Fill Empty Seats with AI',
+      humansOnly: '🧑 Humans Only (No AI)',
+      backToTable: 'Back to Active Table',
+      startLan: n => `▶ Start LAN Game (${n} Players)`,
+      dealLan: n => `↻ Deal New LAN Game (${n} Players)`,
+      seatSummary: (h, a, t) => `${h} Human${h === 1 ? '' : 's'}` + (a > 0 ? ` + ${a} AI (${t} players)` : ` • No AI (${t} players)`),
+      standUp: 'Stand Up', sitHere: 'Sit Here', removeAi: 'Remove AI', addAi: '+ AI Bot', freeSeat: 'Free Seat',
+      closedSeat: 'Closed Seat (Not Used)', openSeat: 'Open Seat (Waiting for Human)',
+      aiBot: ' (AI Bot)', youTag: ' (You)', hostTag: 'Room host', kickPlayer: 'Kick',
+      totalScore: 'Total Score:',
+      online: 'Online', offline: 'Offline',
+      connStatus: (room, phase) => `Connected • Room "${room}" • ${phase}`,
+      waitingInLobby: 'Waiting in Lobby', gameInProgress: 'Game in Progress',
+      reconnecting: 'Reconnecting to LAN server…',
+      cannotReach: 'Cannot reach LAN server — check python3 run_fast_lan_server.py',
+      localFileNote: 'Opened as local file — run "python3 run_fast_lan_server.py" and open http://<LAN-IP>:8080 for LAN play!',
+      modeBadgeLan: (room, h, a) => `Home LAN (Room: ${room}) • ${h} Human${h === 1 ? '' : 's'}${a ? ` + ${a} AI` : ' (No AI)'}`,
+      modeBadgeOffline: '2 Decks (108 Cards) • Offline Solo vs 3 AI',
+      activePlayers: n => `${n} active players • 27 cards each`,
+      emptySeat: 'Empty',
+      manualSummary: 'HOW TO PLAY, LAN MULTIPLAYER & COMBINATION RULES (PAO DE KUAI)',
+      combo: {
+        single: v => `Single ${v}`,
+        pair: v => `Pair of ${v}s`,
+        triple: v => `Triple ${v}s`,
+        jokerBomb: 'Four-Joker Bomb!',
+        bomb: (n, v) => `${n}-Bomb (${v}s)!`,
+        tripleSingle: v => `Triple ${v} + Single`,
+        straightFlush: (span, suit) => `Straight Flush (${span}${suit})!`,
+        straight: span => `Straight (${span})`,
+        fullHouse: v => `Full House (${v}s full)`,
+        seqPairs: (lo, hi) => `Consecutive Pairs (${lo}–${hi})`,
+        airplane: (lo, hi) => `Airplane (${lo}–${hi})`,
+        airplaneSingles: (lo, hi) => `Airplane + Singles (${lo}–${hi})`,
+        airplanePairs: (lo, hi) => `Airplane + Pairs (${lo}–${hi})`
+      }
+    },
+    zh: {
+      langBtn: 'EN',
+      musicOff: '🔇 音乐：关', musicOn: '🔊 音乐：开',
+      sfxOn: '🔊 音效：开', sfxOff: '🔇 音效：关',
+      sortRank: '排序：按点数', sortGroup: '排序：按分组',
+      play: '出牌', hint: '💡 提示', pass: '过', clear: '取消选择',
+      newGame: '新游戏', lock: '🔒 锁定', lobby: '🌐 局域网大厅',
+      rankInfo: '牌序：3 → A → 2 → 小王 → 大王',
+      bombInfo: '炸弹：四张/五张同点 < 同花顺',
+      bombInfo2: '< 六/七/八张同点 < 四王炸',
+      cardsEach: '每人 27 张 • 先出完者获胜',
+      offlineInfo: '离线单人 • 4 名玩家（每人 27 张）',
+      dealing: '发牌中…',
+      freeLead: '自由出牌 — 可出任意合法牌型',
+      yourTurn: '轮到你出牌！',
+      turnOf: name => `轮到 ${name} 出牌…`,
+      toBeat: (name, label) => `需大过：${name} 的 ${label}`,
+      youStart: '你先出牌！',
+      startsRound: name => `${name} 先出牌…`,
+      everyonePassedYou: '所有人都过 — 你自由出牌！',
+      everyonePassed: name => `所有人都过 — 由 ${name} 领出下一轮`,
+      youWonRound: '🎉 你出完了所有牌，赢得本局！',
+      wonRound: name => `${name} 赢得本局！`,
+      roundComplete: n => `第 ${n} 局结束`,
+      victory: '🏆 胜利 — 你最先出完！',
+      winsRound: (name, n) => `${name} 赢得第 ${n} 局`,
+      youEarned: pts => `你从对手剩余牌中赢得 +${pts} 分！`,
+      youHad: (cnt, delta) => `你还剩 ${cnt} 张牌（${delta} 分）。`,
+      shutout: '（2 倍封杀）',
+      cardsLeft: '剩余牌数', roundPts: '本局得分', total: '总分', player: '玩家',
+      nextRound: '下一局', tableSetup: '🌐 牌桌设置 / 玩家',
+      waitingLobby: '在局域网大厅等待中…',
+      configureLobby: '在大厅中设置玩家与 AI',
+      spectating: '观战中 — 打开局域网大厅即可在下一局入座',
+      noBeatPass: '手中没有能大过桌面的牌型 — 请点「过」',
+      yourLeadSel: '你领出！选牌或点「提示」',
+      selToBeat: '选牌大过桌面，或点「提示」',
+      preSelect: '点击或拖选卡牌进行预选',
+      notValid: n => `已选 ${n} 张牌 — 不是合法牌型`,
+      ready: label => `已就绪：${label}`,
+      playable: label => `✓ 可出：${label}`,
+      doesNotBeat: (label, target) => `${label} — 大不过 ${target}`,
+      noValidPlay: '手中没有能大过的牌型 — 请点「过」',
+      passTag: '过',
+      lobbyTitle: '🌐 家庭局域网多人大厅',
+      offlineSolo: '离线单人游戏',
+      copyLink: '📋 复制链接', copied: '✓ 已复制！',
+      openUrlNote: '在家里的其他电脑、笔记本或平板上打开此网址：',
+      yourName: '你的名字：', room: '房间：',
+      nickname: '输入昵称',
+      updateProfile: '更新名字 / 房间',
+      fillAi: '🤖 用 AI 填满空位',
+      humansOnly: '🧑 仅真人（无 AI）',
+      backToTable: '返回进行中的牌桌',
+      startLan: n => `▶ 开始局域网对局（${n} 名玩家）`,
+      dealLan: n => `↻ 重新发局域网牌局（${n} 名玩家）`,
+      seatSummary: (h, a, t) => `${h} 名真人` + (a > 0 ? ` + ${a} 个 AI（共 ${t} 名玩家）` : ` • 无 AI（共 ${t} 名玩家）`),
+      standUp: '离席', sitHere: '坐这里', removeAi: '移除 AI', addAi: '+ AI 机器人', freeSeat: '释放座位',
+      closedSeat: '已关闭座位（未使用）', openSeat: '空座位（等待真人）',
+      aiBot: '（AI 机器人）', youTag: '（你）', hostTag: '房主', kickPlayer: '踢出',
+      totalScore: '总分：',
+      online: '在线', offline: '离线',
+      connStatus: (room, phase) => `已连接 • 房间「${room}」 • ${phase}`,
+      waitingInLobby: '大厅等待中', gameInProgress: '对局进行中',
+      reconnecting: '正在重新连接局域网服务器…',
+      cannotReach: '无法连接局域网服务器 — 请检查 python3 run_fast_lan_server.py',
+      localFileNote: '以本地文件方式打开 — 请运行 "python3 run_fast_lan_server.py" 并打开 http://<局域网IP>:8080 进行局域网对战！',
+      modeBadgeLan: (room, h, a) => `家庭局域网（房间：${room}） • ${h} 名真人${a ? ` + ${a} 个 AI` : '（无 AI）'}`,
+      modeBadgeOffline: '两副牌（108 张） • 离线单人对战 3 个 AI',
+      activePlayers: n => `${n} 名活跃玩家 • 每人 27 张`,
+      emptySeat: '空位',
+      manualSummary: '玩法说明、局域网多人与牌型规则（跑得快）',
+      combo: {
+        single: v => `单张 ${v}`,
+        pair: v => `对子 ${v}`,
+        triple: v => `三张 ${v}`,
+        jokerBomb: '四王炸！',
+        bomb: (n, v) => `${n} 张炸（${v}）！`,
+        tripleSingle: v => `三张 ${v} + 单张`,
+        straightFlush: (span, suit) => `同花顺（${span}${suit}）！`,
+        straight: span => `顺子（${span}）`,
+        fullHouse: v => `葫芦（${v} 带对）`,
+        seqPairs: (lo, hi) => `连对（${lo}–${hi}）`,
+        airplane: (lo, hi) => `飞机（${lo}–${hi}）`,
+        airplaneSingles: (lo, hi) => `飞机带单（${lo}–${hi}）`,
+        airplanePairs: (lo, hi) => `飞机带对（${lo}–${hi}）`
+      }
+    }
+  };
+
+  let lang = localStorage.getItem('pdk_lang') === 'zh' ? 'zh' : 'en';
+  const T = () => I18N[lang];
+  const comboLabel = combo => {
+    const c = T().combo;
+    switch (combo.type) {
+      case combo.type === 'single': return c.single(VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'pair': return c.pair(VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'triple': return c.triple(VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'joker_bomb': return c.jokerBomb;
+      case combo.type === 'bomb': return c.bomb(combo.count, VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'triple_single': return c.tripleSingle(VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'straight_flush': {
+        const span = combo.label.match(/\((.+?)([♦♣♥♠])\)/);
+        return c.straightFlush(span ? span[1] : '', span ? span[2] : '');
+      }
+      case combo.type === 'straight': {
+        const span = combo.label.match(/\((.+)\)/);
+        return c.straight(span ? span[1] : '');
+      }
+      case combo.type === 'triple_pair': return c.fullHouse(VAL_TO_LABEL[combo.rank]);
+      case combo.type === 'seq_pairs': {
+        const span = combo.label.match(/\((.+?)–(.+?)\)/);
+        return c.seqPairs(span ? span[1] : '', span ? span[2] : '');
+      }
+      case combo.type === 'airplane': {
+        const span = combo.label.match(/\((.+?)–(.+?)\)/);
+        return c.airplane(span ? span[1] : '', span ? span[2] : '');
+      }
+      case combo.type === 'airplane_single': {
+        const span = combo.label.match(/\((.+?)–(.+?)\)/);
+        return c.airplaneSingles(span ? span[1] : '', span ? span[2] : '');
+      }
+      case combo.type === 'airplane_pair': {
+        const span = combo.label.match(/\((.+?)–(.+?)\)/);
+        return c.airplanePairs(span ? span[1] : '', span ? span[2] : '');
+      }
+      default: return combo.label;
+    }
+  };
+
+  // ---- Game State ----
+  let hands = [[], [], [], []];
+  let scores = [0, 0, 0, 0];
+  let cardsPlayedCount = [0, 0, 0, 0];
+  let roundNumber = 1;
+  let lastWinner = null;
+  let currentTurn = 0;
+  let currentTrick = null; // { playerIndex, combo, cards }
+  let passCount = 0;
+  let roundOver = false;
+  let aiTimer = null;
+  let trickClearTimer = null;
+  const HUMAN_TURN_SECONDS = 60;
+  let turnTimeLeft = null;
+  let turnClockTimer = null;
+
+  let selectedIds = new Set();
+  let sortByGroup = false;
+  let hintCandidates = [];
+  let hintIndex = 0;
+
+  // LAN Multiplayer state
+  let netMode = location.protocol === 'http:' || location.protocol === 'https:';
+  let netState = null;
+  let netEventSource = null;
+  let lastSeenEventId = null;
+  let lastChatTs = 0;
+  let chatToastTimer = null;
+  let lastTrickKey = '';
+  let lastNetPhase = null;
+
+  // Drag-selection state
+  let isDragging = false;
+  let dragTargetState = true;
+  let dragVisited = new Set();
+
+  // ---- Deck Construction (2 × 54 = 108 cards) ----
+  function buildDoubleDeck() {
+    const deck = [];
+    let id = 0;
+    for (let d = 0; d < 2; d++) {
+      for (const r of RANKS) {
+        for (let sIdx = 0; sIdx < SUITS.length; sIdx++) {
+          const suit = SUITS[sIdx];
+          deck.push({
+            id: id++,
+            label: r.label,
+            val: r.val,
+            suit,
+            suitOrder: sIdx,
+            isRed: suit === '♥' || suit === '♦',
+            isJoker: false
+          });
+        }
+      }
+      deck.push({
+        id: id++,
+        label: 'JOKER',
+        shortLabel: 'SJ',
+        val: 16,
+        suit: '☆',
+        suitOrder: 4,
+        isRed: false,
+        isJoker: true
+      });
+      deck.push({
+        id: id++,
+        label: 'JOKER',
+        shortLabel: 'BJ',
+        val: 17,
+        suit: '★',
+        suitOrder: 5,
+        isRed: true,
+        isJoker: true
+      });
+    }
+    // Fisher-Yates shuffle
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  function sortHand(hand, groupMode = false) {
+    if (!groupMode) {
+      return hand.sort((a, b) => (b.val - a.val) || (b.suitOrder - a.suitOrder) || (a.id - b.id));
+    }
+    const counts = new Map();
+    for (const c of hand) counts.set(c.val, (counts.get(c.val) || 0) + 1);
+    return hand.sort((a, b) => {
+      const ca = counts.get(a.val), cb = counts.get(b.val);
+      if (cb !== ca) return cb - ca;
+      return (b.val - a.val) || (b.suitOrder - a.suitOrder) || (a.id - b.id);
+    });
+  }
+
+  // ---- Combination Analyzer ----
+  // Returns null if invalid, otherwise:
+  // { type, rank, count, bombPower, label, isBomb, isStraightFlush }
+  function classifyCombo(cards) {
+    const n = cards.length;
+    if (n === 0) return null;
+
+    const sorted = [...cards].sort((a, b) => a.val - b.val || a.suitOrder - b.suitOrder);
+    const countMap = new Map();
+    for (const c of sorted) countMap.set(c.val, (countMap.get(c.val) || 0) + 1);
+    const uniqueVals = [...countMap.keys()].sort((a, b) => a - b);
+    const uLen = uniqueVals.length;
+
+    // 1. Single
+    if (n === 1) {
+      const v = sorted[0].val;
+      return {
+        type: 'single', rank: v, count: 1, bombPower: 0,
+        label: `Single ${VAL_TO_LABEL[v]}`
+      };
+    }
+
+    // 2. Pair
+    if (n === 2) {
+      if (uLen === 1) {
+        const v = uniqueVals[0];
+        return {
+          type: 'pair', rank: v, count: 2, bombPower: 0,
+          label: `Pair of ${VAL_TO_LABEL[v]}s`
+        };
+      }
+      return null;
+    }
+
+    // 3. Triple
+    if (n === 3) {
+      if (uLen === 1) {
+        const v = uniqueVals[0];
+        return {
+          type: 'triple', rank: v, count: 3, bombPower: 0,
+          label: `Triple ${VAL_TO_LABEL[v]}s`
+        };
+      }
+      return null;
+    }
+
+    // 4. Four-Joker Bomb (天王炸: SJ, SJ, BJ, BJ)
+    if (n === 4 && countMap.get(16) === 2 && countMap.get(17) === 2) {
+      return {
+        type: 'joker_bomb', rank: 17, count: 4, bombPower: 1000,
+        isBomb: true, label: 'Four-Joker Bomb!'
+      };
+    }
+
+    // 5. N-of-a-Kind Bomb (4 to 8 cards of the exact same rank)
+    if (n >= 4 && uLen === 1) {
+      const v = uniqueVals[0];
+      const baseTier = n === 4 ? 400 : n === 5 ? 500 : n === 6 ? 600 : n === 7 ? 700 : 950;
+      return {
+        type: 'bomb', rank: v, count: n, bombPower: baseTier + v,
+        isBomb: true, label: `${n}-Bomb (${VAL_TO_LABEL[v]}s)!`
+      };
+    }
+
+    // 6. Triple + Single (4 cards)
+    if (n === 4 && uLen === 2) {
+      for (const [val, cnt] of countMap.entries()) {
+        if (cnt === 3) {
+          return {
+            type: 'triple_single', rank: val, count: 4, bombPower: 0,
+            label: `Triple ${VAL_TO_LABEL[val]} + Single`
+          };
+        }
+      }
+    }
+
+    // 7. Straight & Straight Flush (5..12 cards, ranks 3..A only)
+    const allSeqEligible = uniqueVals[uLen - 1] <= 14; // no 2 (15) or Jokers (16, 17)
+    if (n >= 5 && uLen === n && allSeqEligible && (uniqueVals[uLen - 1] - uniqueVals[0] === n - 1)) {
+      const firstSuit = sorted[0].suit;
+      const sameSuit = !sorted[0].isJoker && sorted.every(c => c.suit === firstSuit);
+      const high = uniqueVals[uLen - 1];
+      const spanText = `${VAL_TO_LABEL[uniqueVals[0]]}–${VAL_TO_LABEL[high]}`;
+      if (sameSuit) {
+        const sfBase = n === 5 ? 550 : n === 6 ? 650 : 750 + (n - 7) * 80;
+        return {
+          type: 'straight_flush', rank: high, count: n, bombPower: sfBase + high,
+          isBomb: true, isStraightFlush: true,
+          label: `Straight Flush (${spanText}${firstSuit})!`
+        };
+      }
+      return {
+        type: 'straight', rank: high, count: n, bombPower: 0,
+        label: `Straight (${spanText})`
+      };
+    }
+
+    // 8. Triple + Pair / Full House (5 cards)
+    if (n === 5 && uLen === 2) {
+      let tripleVal = null, hasPair = false;
+      for (const [val, cnt] of countMap.entries()) {
+        if (cnt === 3) tripleVal = val;
+        if (cnt === 2) hasPair = true;
+      }
+      if (tripleVal !== null && hasPair) {
+        return {
+          type: 'triple_pair', rank: tripleVal, count: 5, bombPower: 0,
+          label: `Full House (${VAL_TO_LABEL[tripleVal]}s full)`
+        };
+      }
+    }
+
+    // 9. Consecutive Pairs / Sisters (2+ consecutive pairs, ranks 3..A)
+    if (n >= 4 && n % 2 === 0 && uLen === n / 2 && allSeqEligible) {
+      const allPairs = uniqueVals.every(v => countMap.get(v) === 2);
+      const isConsec = (uniqueVals[uLen - 1] - uniqueVals[0] === uLen - 1);
+      if (allPairs && isConsec) {
+        const high = uniqueVals[uLen - 1];
+        return {
+          type: 'seq_pairs', rank: high, count: n, bombPower: 0,
+          label: `Consecutive Pairs (${VAL_TO_LABEL[uniqueVals[0]]}–${VAL_TO_LABEL[high]})`
+        };
+      }
+    }
+
+    // 10. Pure Airplane (2+ consecutive triples, ranks 3..A)
+    if (n >= 6 && n % 3 === 0 && uLen === n / 3 && allSeqEligible) {
+      const allTriples = uniqueVals.every(v => countMap.get(v) === 3);
+      const isConsec = (uniqueVals[uLen - 1] - uniqueVals[0] === uLen - 1);
+      if (allTriples && isConsec) {
+        const high = uniqueVals[uLen - 1];
+        return {
+          type: 'airplane', rank: high, count: n, bombPower: 0,
+          label: `Airplane (${VAL_TO_LABEL[uniqueVals[0]]}–${VAL_TO_LABEL[high]})`
+        };
+      }
+    }
+
+    // Helper to find consecutive triple runs of length k (ranks 3..14)
+    const findTripleRuns = (k, requirePairWings) => {
+      const tripleEligible = uniqueVals.filter(v => v <= 14 && countMap.get(v) >= 3);
+      if (tripleEligible.length < k) return null;
+      let bestHigh = null;
+      for (let i = 0; i <= tripleEligible.length - k; i++) {
+        if (tripleEligible[i + k - 1] - tripleEligible[i] !== k - 1) continue;
+        if (requirePairWings) {
+          const rem = new Map(countMap);
+          for (let j = 0; j < k; j++) {
+            const rv = tripleEligible[i + j];
+            rem.set(rv, rem.get(rv) - 3);
+          }
+          let pairsOk = true;
+          for (const cnt of rem.values()) {
+            if (cnt % 2 !== 0) { pairsOk = false; break; }
+          }
+          if (!pairsOk) continue;
+        }
+        bestHigh = tripleEligible[i + k - 1];
+      }
+      return bestHigh;
+    };
+
+    // 11. Airplane with Single Wings (k >= 2, total 4*k cards)
+    if (n >= 8 && n % 4 === 0) {
+      const k = n / 4;
+      const bestHigh = findTripleRuns(k, false);
+      if (bestHigh !== null) {
+        return {
+          type: 'airplane_single', rank: bestHigh, count: n, bombPower: 0,
+          label: `Airplane + Singles (${VAL_TO_LABEL[bestHigh - k + 1]}–${VAL_TO_LABEL[bestHigh]})`
+        };
+      }
+    }
+
+    // 12. Airplane with Pair Wings (k >= 2, total 5*k cards)
+    if (n >= 10 && n % 5 === 0) {
+      const k = n / 5;
+      const bestHigh = findTripleRuns(k, true);
+      if (bestHigh !== null) {
+        return {
+          type: 'airplane_pair', rank: bestHigh, count: n, bombPower: 0,
+          label: `Airplane + Pairs (${VAL_TO_LABEL[bestHigh - k + 1]}–${VAL_TO_LABEL[bestHigh]})`
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function canBeat(candidate, target) {
+    if (!candidate) return false;
+    if (!target) return true;
+    if (candidate.bombPower > 0) {
+      if (target.bombPower === 0) return true;
+      return candidate.bombPower > target.bombPower;
+    }
+    if (target.bombPower > 0) return false;
+    return candidate.type === target.type &&
+           candidate.count === target.count &&
+           candidate.rank > target.rank;
+  }
+
+  // ---- Candidate Move Generator (used by Hint & AI) ----
+  function groupByVal(hand) {
+    const byVal = new Map();
+    for (const c of hand) {
+      if (!byVal.has(c.val)) byVal.set(c.val, []);
+      byVal.get(c.val).push(c);
+    }
+    for (const arr of byVal.values()) {
+      arr.sort((a, b) => a.suitOrder - b.suitOrder);
+    }
+    return byVal;
+  }
+
+  // Generates all Bombs & Straight Flushes available in hand
+  function findAllBombs(hand, byVal) {
+    const results = [];
+
+    // N-of-a-kind bombs (prefer natural full count of each rank >= 4, plus smaller sizes if needed to beat a specific bomb)
+    const vals = [...byVal.keys()].sort((a, b) => a - b);
+    for (const v of vals) {
+      const arr = byVal.get(v);
+      if (arr.length >= 4) {
+        const cards = arr.slice(0, arr.length);
+        results.push({ cards, combo: classifyCombo(cards) });
+      }
+    }
+
+    // Straight Flushes (5+ consecutive cards of the same suit, ranks 3..14)
+    for (const suit of SUITS) {
+      const suitMap = new Map();
+      for (const c of hand) {
+        if (!c.isJoker && c.suit === suit && c.val <= 14 && !suitMap.has(c.val)) {
+          suitMap.set(c.val, c);
+        }
+      }
+      const sVals = [...suitMap.keys()].sort((a, b) => a - b);
+      // Extract contiguous runs of >= 5
+      let i = 0;
+      while (i < sVals.length) {
+        let j = i;
+        while (j + 1 < sVals.length && sVals[j + 1] === sVals[j] + 1) j++;
+        const runLen = j - i + 1;
+        if (runLen >= 5) {
+          // Include 5-card windows as well as full run so player/AI can play exact straight flushes
+          for (let len = 5; len <= runLen; len++) {
+            for (let start = i; start + len - 1 <= j; start++) {
+              const cards = [];
+              for (let k = 0; k < len; k++) cards.push(suitMap.get(sVals[start + k]));
+              results.push({ cards, combo: classifyCombo(cards) });
+            }
+          }
+        }
+        i = j + 1;
+      }
+    }
+
+    // Four-Joker Bomb
+    const sj = byVal.get(16) || [];
+    const bj = byVal.get(17) || [];
+    if (sj.length === 2 && bj.length === 2) {
+      const cards = [...sj, ...bj];
+      results.push({ cards, combo: classifyCombo(cards) });
+    }
+
+    results.sort((a, b) => a.combo.bombPower - b.combo.bombPower);
+    return results;
+  }
+
+  // Finds valid plays from `hand` that beat `targetCombo` (or smart opening plays if `targetCombo === null`)
+  function generateValidPlays(hand, targetCombo) {
+    if (hand.length === 0) return [];
+
+    // Check if the entire remaining hand itself is a valid playable move!
+    const whole = classifyCombo(hand);
+    const byVal = groupByVal(hand);
+    const vals = [...byVal.keys()].sort((a, b) => a - b);
+
+    // Helper: prefer picking cards from smaller groups first so pairs/triples/bombs stay intact
+    const rankOrderByScarcity = (minNeeded, excludeVals = new Set()) => {
+      return vals
+        .filter(v => !excludeVals.has(v) && byVal.get(v).length >= minNeeded)
+        .sort((a, b) => {
+          const ca = byVal.get(a).length, cb = byVal.get(b).length;
+          const ba = ca >= 4 ? 1 : 0, bb = cb >= 4 ? 1 : 0;
+          if (ba !== bb) return ba - bb; // avoid breaking bombs unless necessary
+          if (ca !== cb) return ca - cb;
+          return a - b;
+        });
+    };
+
+    const plays = [];
+    const addPlay = (cards) => {
+      const combo = classifyCombo(cards);
+      if (combo && canBeat(combo, targetCombo)) {
+        plays.push({ cards, combo });
+      }
+    };
+
+    if (whole && canBeat(whole, targetCombo)) {
+      plays.push({ cards: [...hand], combo: whole });
+    }
+
+    if (targetCombo && targetCombo.bombPower === 0) {
+      const t = targetCombo.type;
+      const minRank = targetCombo.rank;
+      const cnt = targetCombo.count;
+
+      if (t === 'single') {
+        const ordered = vals.filter(v => v > minRank).sort((a, b) => {
+          const ba = byVal.get(a).length >= 4 ? 1 : 0;
+          const bb = byVal.get(b).length >= 4 ? 1 : 0;
+          return (ba - bb) || (a - b);
+        });
+        for (const v of ordered) addPlay([byVal.get(v)[0]]);
+      } else if (t === 'pair') {
+        const ordered = vals.filter(v => v > minRank && byVal.get(v).length >= 2).sort((a, b) => {
+          const ba = byVal.get(a).length >= 4 ? 1 : 0;
+          const bb = byVal.get(b).length >= 4 ? 1 : 0;
+          return (ba - bb) || (a - b);
+        });
+        for (const v of ordered) addPlay(byVal.get(v).slice(0, 2));
+      } else if (t === 'triple') {
+        for (const v of vals) {
+          if (v > minRank && byVal.get(v).length >= 3 && byVal.get(v).length < 4) {
+            addPlay(byVal.get(v).slice(0, 3));
+          }
+        }
+      } else if (t === 'triple_single') {
+        for (const v of vals) {
+          if (v > minRank && byVal.get(v).length >= 3 && byVal.get(v).length < 4) {
+            const kickers = rankOrderByScarcity(1, new Set([v]));
+            if (kickers.length > 0) {
+              addPlay([...byVal.get(v).slice(0, 3), byVal.get(kickers[0])[0]]);
+            }
+          }
+        }
+      } else if (t === 'triple_pair') {
+        for (const v of vals) {
+          if (v > minRank && byVal.get(v).length >= 3 && byVal.get(v).length < 4) {
+            const pairWings = rankOrderByScarcity(2, new Set([v]));
+            if (pairWings.length > 0) {
+              addPlay([...byVal.get(v).slice(0, 3), ...byVal.get(pairWings[0]).slice(0, 2)]);
+            }
+          }
+        }
+      } else if (t === 'straight') {
+        const len = cnt;
+        for (let start = 3; start + len - 1 <= 14; start++) {
+          const high = start + len - 1;
+          if (high <= minRank) continue;
+          let ok = true;
+          const cards = [];
+          for (let r = start; r <= high; r++) {
+            const arr = byVal.get(r);
+            if (!arr || arr.length === 0) { ok = false; break; }
+            cards.push(arr[0]);
+          }
+          if (ok) {
+            // Avoid accidentally playing a Straight Flush when looking for a plain Straight if alternative suit exists
+            const c0Suit = cards[0].suit;
+            if (cards.every(c => c.suit === c0Suit)) {
+              for (let idx = 0; idx < cards.length; idx++) {
+                const alt = byVal.get(cards[idx].val).find(c => c.suit !== c0Suit);
+                if (alt) { cards[idx] = alt; break; }
+              }
+            }
+            const cb = classifyCombo(cards);
+            if (cb && cb.type === 'straight') plays.push({ cards, combo: cb });
+          }
+        }
+      } else if (t === 'seq_pairs') {
+        const numPairs = cnt / 2;
+        for (let start = 3; start + numPairs - 1 <= 14; start++) {
+          const high = start + numPairs - 1;
+          if (high <= minRank) continue;
+          let ok = true;
+          const cards = [];
+          for (let r = start; r <= high; r++) {
+            const arr = byVal.get(r);
+            if (!arr || arr.length < 2) { ok = false; break; }
+            cards.push(arr[0], arr[1]);
+          }
+          if (ok) addPlay(cards);
+        }
+      } else if (t === 'airplane' || t === 'airplane_single' || t === 'airplane_pair') {
+        const k = t === 'airplane' ? cnt / 3 : t === 'airplane_single' ? cnt / 4 : cnt / 5;
+        for (let start = 3; start + k - 1 <= 14; start++) {
+          const high = start + k - 1;
+          if (high <= minRank) continue;
+          let ok = true;
+          const core = [];
+          const usedSet = new Set();
+          for (let r = start; r <= high; r++) {
+            const arr = byVal.get(r);
+            if (!arr || arr.length < 3 || arr.length >= 4) { ok = false; break; }
+            core.push(arr[0], arr[1], arr[2]);
+            usedSet.add(r);
+          }
+          if (!ok) continue;
+          if (t === 'airplane') {
+            addPlay(core);
+          } else if (t === 'airplane_single') {
+            const wingVals = rankOrderByScarcity(1, usedSet);
+            const wings = [];
+            for (const wv of wingVals) {
+              for (const wc of byVal.get(wv)) {
+                if (wings.length < k) wings.push(wc);
+              }
+              if (wings.length === k) break;
+            }
+            if (wings.length === k) addPlay([...core, ...wings]);
+          } else {
+            const wingVals = rankOrderByScarcity(2, usedSet);
+            if (wingVals.length >= k) {
+              const wings = [];
+              for (let wi = 0; wi < k; wi++) {
+                wings.push(...byVal.get(wingVals[wi]).slice(0, 2));
+              }
+              addPlay([...core, ...wings]);
+            }
+          }
+        }
+      }
+    }
+
+    // Add all bombs & straight flushes that beat targetCombo
+    if (targetCombo) {
+      const bombs = findAllBombs(hand, byVal);
+      for (const b of bombs) {
+        if (canBeat(b.combo, targetCombo)) plays.push(b);
+      }
+    } else {
+      // Free lead candidates (multi-card structured plays first, then pairs, singles, bombs last)
+      const nonBombVals = vals.filter(v => byVal.get(v).length < 4 && v <= 15);
+
+      // 1. Airplanes (pure / with pairs / with singles)
+      for (let start = 3; start <= 13; start++) {
+        let end = start;
+        while (end <= 14 && (byVal.get(end)?.length === 3)) end++;
+        const k = end - start;
+        if (k >= 2) {
+          const core = [];
+          const used = new Set();
+          for (let r = start; r < end; r++) { core.push(...byVal.get(r).slice(0, 3)); used.add(r); }
+          const pairWings = rankOrderByScarcity(2, used).filter(v => v < 15 && byVal.get(v).length === 2);
+          if (pairWings.length >= k) {
+            const w = [];
+            for (let i = 0; i < k; i++) w.push(...byVal.get(pairWings[i]).slice(0, 2));
+            addPlay([...core, ...w]);
+          }
+          addPlay(core);
+        }
+      }
+
+      // 2. Straights (5+ consecutive non-bomb ranks <= 14)
+      for (let start = 3; start <= 10; start++) {
+        const cards = [];
+        for (let r = start; r <= 14; r++) {
+          const arr = byVal.get(r);
+          if (!arr || arr.length === 0 || arr.length >= 4) break;
+          cards.push(arr[0]);
+        }
+        if (cards.length >= 5) addPlay(cards);
+      }
+
+      // 3. Consecutive pairs (2+ pairs, non-bomb ranks <= 14)
+      for (let start = 3; start <= 13; start++) {
+        const cards = [];
+        for (let r = start; r <= 14; r++) {
+          const arr = byVal.get(r);
+          if (!arr || arr.length < 2 || arr.length >= 4) break;
+          cards.push(arr[0], arr[1]);
+        }
+        if (cards.length >= 4) addPlay(cards);
+      }
+
+      // 4. Triple + Pair (Full house) / Triple + Single / Triple
+      for (const v of nonBombVals) {
+        if (byVal.get(v).length === 3) {
+          const pairOpts = nonBombVals.filter(p => p !== v && byVal.get(p).length === 2 && p < 15);
+          const singleOpts = nonBombVals.filter(s => s !== v && byVal.get(s).length === 1 && s < 15);
+          if (pairOpts.length > 0) {
+            addPlay([...byVal.get(v), ...byVal.get(pairOpts[0])]);
+          } else if (singleOpts.length > 0) {
+            addPlay([...byVal.get(v), byVal.get(singleOpts[0])[0]]);
+          } else {
+            addPlay([...byVal.get(v)]);
+          }
+        }
+      }
+
+      // 5. Pairs (lowest first)
+      for (const v of nonBombVals) {
+        if (byVal.get(v).length === 2) addPlay([...byVal.get(v)]);
+      }
+
+      // 6. Singles (isolated singles first, then remaining non-bomb cards)
+      for (const v of nonBombVals) {
+        if (byVal.get(v).length === 1) addPlay([byVal.get(v)[0]]);
+      }
+      for (const v of vals) {
+        if (byVal.get(v).length < 4) addPlay([byVal.get(v)[0]]);
+      }
+
+      // 7. Bombs as last resort on free lead
+      for (const b of findAllBombs(hand, byVal)) plays.push(b);
+    }
+
+    // Deduplicate identical combo signatures
+    const seen = new Set();
+    const uniquePlays = [];
+    for (const p of plays) {
+      const key = `${p.combo.type}-${p.combo.count}-${p.combo.rank}-${p.combo.bombPower}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniquePlays.push(p);
+      }
+    }
+    return uniquePlays;
+  }
+
+  // ---- Smart AI Decision Maker ----
+  function chooseAiMove(playerIdx) {
+    const hand = hands[playerIdx];
+    const isLeader = !currentTrick || currentTrick.playerIndex === playerIdx;
+    const target = isLeader ? null : currentTrick.combo;
+    const candidates = generateValidPlays(hand, target);
+    if (candidates.length === 0) return null;
+
+    // 1. Always finish immediately if a single play empties the hand!
+    const finisher = candidates.find(c => c.cards.length === hand.length);
+    if (finisher) return finisher;
+
+    const nextPlayerCount = hands[(playerIdx + 1) % 4].length;
+    const minOpponentCards = Math.min(
+      ...PLAYERS.filter(p => p.id !== playerIdx).map(p => hands[p.id].length)
+    );
+
+    if (isLeader) {
+      // If next player is down to 1 card ("报单"), avoid gifting a low single!
+      if (nextPlayerCount === 1) {
+        const multiCard = candidates.find(c => c.cards.length >= 2 && c.combo.bombPower === 0);
+        if (multiCard) return multiCard;
+        const singles = candidates.filter(c => c.combo.type === 'single');
+        if (singles.length > 0) return singles[singles.length - 1]; // play highest single to block
+      }
+      // Prefer shedding low multi-card plays or low isolated singles/pairs before bombs
+      const nonBombs = candidates.filter(c => c.combo.bombPower === 0);
+      if (nonBombs.length > 0) return nonBombs[0];
+      return candidates[0];
+    }
+
+    // Following another player's trick
+    const normalBeats = candidates.filter(c => c.combo.bombPower === 0);
+    const bombBeats = candidates.filter(c => c.combo.bombPower > 0);
+
+    if (normalBeats.length > 0) {
+      // If next player has 1 card and current trick is a single, play high single to block
+      if (nextPlayerCount === 1 && target.type === 'single' && normalBeats.length > 1) {
+        return normalBeats[normalBeats.length - 1];
+      }
+      const pick = normalBeats[0];
+      // Don't waste Big/Small Joker or 2 early on a harmless single/pair unless opponent is low or AI is close
+      if (hand.length > 10 && minOpponentCards > 7 && pick.combo.rank >= 16 && target.rank <= 11) {
+        if (Math.random() < 0.45) return null; // tactical pass to conserve Jokers
+      }
+      return pick;
+    }
+
+    // Only bombs/straight flushes can beat current trick: deploy tactically!
+    if (bombBeats.length > 0) {
+      const leaderCards = hands[currentTrick.playerIndex].length;
+      if (leaderCards <= 6 || hand.length <= 7 || target.bombPower > 0) {
+        return bombBeats[0];
+      }
+      // Otherwise hold the bomb for a critical moment
+      return null;
+    }
+
+    return null;
+  }
+
+  // ---- Web Audio Engine (Music + Card/Bomb/Cheer/Boo SFX) ----
+  let audioCtx = null, masterMusicGain = null, musicFilter = null;
+  let musicOn = false, sfxOn = true, musicTimer = null, scheduleCursor = 0, musicStart = 0;
+
+  const c4Semi = n => 440 * Math.pow(2, (n - 9) / 12);
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (!musicFilter) {
+      musicFilter = audioCtx.createBiquadFilter();
+      musicFilter.type = 'lowpass';
+      musicFilter.frequency.value = 2100;
+      musicFilter.connect(audioCtx.destination);
+    }
+  }
+
+  // Pentatonic tea-house melody (D major pentatonic: D E F# A B)
+  const BGM_UNIT = 0.28;
+  const BGM_LOOP = 64;
+  const BGM_MELODY = [
+    [0,2,14],[2,2,16],[4,4,18],[8,2,21],[10,2,18],[12,4,16],
+    [16,2,14],[18,2,11],[20,2,9],[22,2,11],[24,4,14],[28,4,9],
+    [32,2,11],[34,2,14],[36,2,16],[38,2,18],[40,3,21],[43,1,23],[44,4,18],
+    [48,2,16],[50,2,14],[52,2,11],[54,2,9],[56,2,11],[58,2,16],[60,4,14]
+  ];
+  const BGM_BASS = [
+    [0,8,-10],[8,8,-15],[16,8,-13],[24,8,-17],
+    [32,8,-17],[40,8,-10],[48,8,-17],[56,8,-15]
+  ];
+
+  function playMusicNote(freq, start, dur, gainVal, type = 'triangle') {
+    if (!masterMusicGain) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(gainVal, start + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(g).connect(masterMusicGain);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+  }
+
+  function scheduleMusic() {
+    if (!musicOn || !audioCtx) return;
+    const horizon = audioCtx.currentTime + 0.45;
+    if (horizon <= scheduleCursor) return;
+
+    const loopDur = BGM_LOOP * BGM_UNIT;
+    const firstLoop = Math.max(0, Math.floor((scheduleCursor - musicStart) / loopDur));
+    const lastLoop = Math.floor((horizon - musicStart) / loopDur) + 1;
+
+    for (let lp = firstLoop; lp <= lastLoop; lp++) {
+      const base = musicStart + lp * loopDur;
+      for (const [s, d, n] of BGM_MELODY) {
+        const t = base + s * BGM_UNIT;
+        if (t >= scheduleCursor && t < horizon) {
+          playMusicNote(c4Semi(n), t, d * BGM_UNIT * 0.92, 0.11, 'triangle');
+          playMusicNote(c4Semi(n - 12), t + 0.015, d * BGM_UNIT * 0.7, 0.04, 'sine');
+        }
+      }
+      for (const [s, d, n] of BGM_BASS) {
+        const t = base + s * BGM_UNIT;
+        if (t >= scheduleCursor && t < horizon) {
+          playMusicNote(c4Semi(n), t, d * BGM_UNIT * 0.95, 0.13, 'sine');
+          playMusicNote(c4Semi(n + 7), t, d * BGM_UNIT * 0.9, 0.045, 'sine');
+        }
+      }
+    }
+    scheduleCursor = horizon;
+  }
+
+  function toggleMusic() {
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (musicOn) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+      musicOn = false;
+      if (masterMusicGain) {
+        const old = masterMusicGain;
+        masterMusicGain = null;
+        const now = audioCtx.currentTime;
+        old.gain.cancelScheduledValues(now);
+        old.gain.setValueAtTime(Math.max(old.gain.value, 0.0001), now);
+        old.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+        setTimeout(() => { try { old.disconnect(); } catch (_) {} }, 120);
+      }
+      $('btn-music').textContent = T().musicOff;
+    } else {
+      if (masterMusicGain) { try { masterMusicGain.disconnect(); } catch (_) {} }
+      masterMusicGain = audioCtx.createGain();
+      masterMusicGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      masterMusicGain.gain.linearRampToValueAtTime(0.38, audioCtx.currentTime + 0.08);
+      masterMusicGain.connect(musicFilter);
+      musicStart = audioCtx.currentTime + 0.05;
+      scheduleCursor = musicStart;
+      musicOn = true;
+      scheduleMusic();
+      clearInterval(musicTimer);
+      musicTimer = setInterval(scheduleMusic, 130);
+      $('btn-music').textContent = T().musicOn;
+    }
+  }
+
+  let noiseBuffer = null;
+  function getNoiseBuffer() {
+    if (noiseBuffer && noiseBuffer.sampleRate === audioCtx.sampleRate) return noiseBuffer;
+    const len = Math.floor(audioCtx.sampleRate * 2.0);
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return noiseBuffer;
+  }
+
+  function playUiClick(pitch = 680) {
+    if (!sfxOn) return;
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(210, now + 0.042);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  function playCardSnap(isSelect = false) {
+    if (!sfxOn) return;
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = getNoiseBuffer();
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = isSelect ? 2200 : 1400;
+    bp.Q.value = 1.6;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(isSelect ? 0.08 : 0.17, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + (isSelect ? 0.038 : 0.075));
+    src.connect(bp).connect(g).connect(audioCtx.destination);
+    src.start(now, Math.random() * 0.8);
+    src.stop(now + 0.085);
+  }
+
+  function playBombSfx(isStraightFlush = false) {
+    if (!sfxOn) return;
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    if (isStraightFlush) {
+      // Shimmering royal harp arpeggio
+      [14, 18, 21, 23, 26, 30].forEach((n, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        const st = now + i * 0.045;
+        osc.frequency.setValueAtTime(c4Semi(n), st);
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.linearRampToValueAtTime(0.14, st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 0.45);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(st);
+        osc.stop(st + 0.48);
+      });
+      return;
+    }
+
+    // Deep bomb boom + punchy noise blast
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.48);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.35, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.55);
+
+    const blast = audioCtx.createBufferSource();
+    blast.buffer = getNoiseBuffer();
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(950, now);
+    lp.frequency.exponentialRampToValueAtTime(180, now + 0.45);
+    const bg = audioCtx.createGain();
+    bg.gain.setValueAtTime(0.0001, now);
+    bg.gain.linearRampToValueAtTime(0.24, now + 0.01);
+    bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    blast.connect(lp).connect(bg).connect(audioCtx.destination);
+    blast.start(now);
+    blast.stop(now + 0.5);
+  }
+
+  function playWinCheer() {
+    if (!sfxOn) return;
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const notes = [
+      { n: 14, t: 0.00, d: 0.14, g: 0.13 },
+      { n: 18, t: 0.11, d: 0.14, g: 0.14 },
+      { n: 21, t: 0.22, d: 0.16, g: 0.15 },
+      { n: 26, t: 0.36, d: 1.10, g: 0.17 },
+      { n: 21, t: 0.36, d: 1.00, g: 0.10 }
+    ];
+    for (const f of notes) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c4Semi(f.n), now + f.t);
+      g.gain.setValueAtTime(0.0001, now + f.t);
+      g.gain.linearRampToValueAtTime(f.g, now + f.t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + f.t + f.d);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + f.t);
+      osc.stop(now + f.t + f.d + 0.03);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = getNoiseBuffer();
+    noise.loop = true;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1550;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.0001, now + 0.06);
+    ng.gain.linearRampToValueAtTime(0.11, now + 0.25);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+    noise.connect(bp).connect(ng).connect(audioCtx.destination);
+    noise.start(now + 0.06);
+    noise.stop(now + 2.05);
+  }
+
+  let glottalWave = null;
+  function playLoseBoo() {
+    if (!sfxOn) return;
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    if (!glottalWave) {
+      const real = new Float32Array(33), imag = new Float32Array(33);
+      for (let k = 1; k <= 32; k++) {
+        const amp = Math.pow(k, -1.42) * Math.exp(-k * 0.03);
+        real[k] = amp * Math.cos(k * 0.35);
+        imag[k] = amp * Math.sin(k * 0.35);
+      }
+      glottalWave = audioCtx.createPeriodicWave(real, imag);
+    }
+    [104, 121, 138, 159, 189].forEach((f0, idx) => {
+      const st = now + idx * 0.04;
+      const dur = 1.25;
+      const osc = audioCtx.createOscillator();
+      osc.setPeriodicWave(glottalWave);
+      osc.frequency.setValueAtTime(f0 * 0.92, st);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.03, st + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.81, st + dur);
+      const f1 = audioCtx.createBiquadFilter();
+      f1.type = 'bandpass'; f1.Q.value = 5.0;
+      f1.frequency.setValueAtTime(190, st);
+      f1.frequency.exponentialRampToValueAtTime(340, st + 0.06);
+      f1.frequency.linearRampToValueAtTime(300, st + dur);
+      const f2 = audioCtx.createBiquadFilter();
+      f2.type = 'bandpass'; f2.Q.value = 5.5;
+      f2.frequency.setValueAtTime(530, st);
+      f2.frequency.exponentialRampToValueAtTime(860, st + 0.06);
+      f2.frequency.linearRampToValueAtTime(670, st + dur);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.18, st + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      osc.connect(f1).connect(g);
+      osc.connect(f2).connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(st);
+      osc.stop(st + dur + 0.04);
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (btn && !btn.disabled) playUiClick();
+  }, true);
+
+  // ---- Rendering ----
+  function createCardElement(card, interactive = false) {
+    const el = document.createElement('div');
+    let cls = 'card';
+    if (card.isJoker) {
+      cls += card.isRed ? ' joker-red' : ' joker-black';
+    } else if (card.isRed) {
+      cls += ' red';
+    }
+    if (interactive && selectedIds.has(card.id)) cls += ' selected';
+    el.className = cls;
+    el.dataset.id = String(card.id);
+
+    if (card.isJoker) {
+      el.innerHTML =
+        `<div class="joker-tag">JOKER</div>` +
+        `<div class="pip-center">${card.isRed ? '🃏' : '🃟'}</div>`;
+    } else {
+      el.innerHTML =
+        `<div class="corner"><span>${card.label}</span><span class="suit-sm">${card.suit}</span></div>` +
+        `<div class="pip-center">${card.suit}</div>` +
+        `<div class="corner-br"><span>${card.label}</span><span class="suit-sm">${card.suit}</span></div>`;
+    }
+
+    if (interactive) {
+      el.addEventListener('pointerdown', e => {
+        if (roundOver) return;
+        e.preventDefault();
+        isDragging = true;
+        dragVisited.clear();
+        dragVisited.add(card.id);
+        dragTargetState = !selectedIds.has(card.id);
+        applyCardSelection(card.id, dragTargetState);
+      });
+      el.addEventListener('pointerenter', () => {
+        if (!isDragging || dragVisited.has(card.id)) return;
+        dragVisited.add(card.id);
+        applyCardSelection(card.id, dragTargetState);
+      });
+    }
+    return el;
+  }
+
+  window.addEventListener('pointerup', () => {
+    isDragging = false;
+    dragVisited.clear();
+  });
+
+  function applyCardSelection(cardId, shouldSelect) {
+    if (shouldSelect) selectedIds.add(cardId);
+    else selectedIds.delete(cardId);
+    playCardSnap(true);
+    const cardEl = document.querySelector(`#human-hand .card[data-id="${cardId}"]`);
+    if (cardEl) cardEl.classList.toggle('selected', shouldSelect);
+    updateHumanControls();
+  }
+
+  function renderAllSeats() {
+    if (netMode && netState) {
+      renderNetTable();
+      return;
+    }
+    const offlineMeta = [
+      { name: lang === 'zh' ? '你（南）' : 'You (South)', avatar: '🧑‍🎓' },
+      { name: lang === 'zh' ? 'AI 张（东）' : 'AI Zhang (East)', avatar: '🐯' },
+      { name: lang === 'zh' ? 'AI 李（北）' : 'AI Li (North)', avatar: '🦊' },
+      { name: lang === 'zh' ? 'AI 吴（西）' : 'AI Wu (West)', avatar: '🐼' }
+    ];
+    for (let p = 0; p < 4; p++) {
+      const cnt = hands[p].length;
+      $(`avatar-${p}`).textContent = offlineMeta[p].avatar;
+      $(`name-${p}`).textContent = offlineMeta[p].name;
+      $(`seat-${p}`).classList.remove('inactive-seat');
+      const badge = $(`count-${p}`);
+      badge.textContent = lang === 'zh' ? `${cnt} 张` : `${cnt} card${cnt === 1 ? '' : 's'}`;
+      badge.classList.toggle('danger', cnt > 0 && cnt <= 3);
+      $(`score-${p}`).textContent = String(scores[p]);
+      $(`seat-${p}`).classList.toggle('active-turn', !roundOver && currentTurn === p);
+
+      if (p > 0) {
+        const fan = $(`fan-${p}`);
+        fan.innerHTML = '';
+        const visibleBacks = Math.min(cnt, 12);
+        for (let i = 0; i < visibleBacks; i++) {
+          const b = document.createElement('div');
+          b.className = 'mini-back';
+          fan.appendChild(b);
+        }
+      }
+    }
+    $('human-score-top').textContent = String(scores[0]);
+    $('round-num').textContent = String(roundNumber);
+    if (!netMode) $('active-players-info').textContent = T().offlineInfo;
+    renderHumanHand();
+    updateHumanControls();
+  }
+
+  function renderHumanHand() {
+    sortHand(hands[0], sortByGroup);
+    const container = $('human-hand');
+    container.innerHTML = '';
+    const canSelect = !netMode || (netState && netState.yourSeat !== null && netState.phase === 'playing');
+    for (const c of hands[0]) {
+      container.appendChild(createCardElement(c, canSelect));
+    }
+  }
+
+  function clearAllSlots() {
+    for (let p = 0; p < 4; p++) $(`slot-${p}`).innerHTML = '';
+  }
+
+  function renderSlotPlay(relSlotIdx, cards, combo) {
+    const slot = $(`slot-${relSlotIdx}`);
+    slot.innerHTML = '';
+    const tag = document.createElement('div');
+    tag.className = 'combo-tag' +
+      (combo.isStraightFlush ? ' sf-tag' : combo.isBomb ? ' bomb-tag' : '');
+    tag.textContent = comboLabel(combo);
+    const row = document.createElement('div');
+    row.className = 'played-cards';
+    const display = [...cards].sort((a, b) => b.val - a.val || b.suitOrder - a.suitOrder);
+    for (const c of display) row.appendChild(createCardElement(c, false));
+    slot.appendChild(tag);
+    slot.appendChild(row);
+  }
+
+  function renderSlotPass(relSlotIdx) {
+    const slot = $(`slot-${relSlotIdx}`);
+    slot.innerHTML = `<div class="pass-tag">${T().passTag}</div>`;
+  }
+
+  function isMyTurnActive() {
+    if (netMode) {
+      return Boolean(
+        netState &&
+        netState.phase === 'playing' &&
+        netState.yourSeat !== null &&
+        netState.currentTurn === netState.yourSeat
+      );
+    }
+    return !roundOver && currentTurn === 0;
+  }
+
+  function isFreeLeadForMe() {
+    if (netMode) {
+      if (!netState || netState.yourSeat === null) return false;
+      return !netState.currentTrick || netState.currentTrick.playerIndex === netState.yourSeat;
+    }
+    return !currentTrick || currentTrick.playerIndex === 0;
+  }
+
+  function getActiveTargetCombo() {
+    if (isFreeLeadForMe()) return null;
+    return netMode ? (netState?.currentTrick?.combo || null) : (currentTrick?.combo || null);
+  }
+
+  function updateCenterBanner() {
+    if (netMode) return;
+    if (roundOver) return;
+    const who = currentTurn === 0 ? T().yourTurn : T().turnOf(playerName(currentTurn));
+    $('status-text').textContent = who;
+
+    if (!currentTrick || currentTrick.playerIndex === currentTurn) {
+      $('beat-info').textContent = T().freeLead;
+    } else {
+      $('beat-info').textContent =
+        T().toBeat(playerName(currentTrick.playerIndex), comboLabel(currentTrick.combo));
+    }
+  }
+
+  function getSelectedCards() {
+    return hands[0].filter(c => selectedIds.has(c.id));
+  }
+
+  function updateHumanControls() {
+    const myTurn = isMyTurnActive();
+    const isLeader = isFreeLeadForMe();
+    const target = getActiveTargetCombo();
+    const sel = getSelectedCards();
+    const preview = $('selection-preview');
+
+    $('btn-clear').disabled = sel.length === 0;
+    $('btn-pass').disabled = !myTurn || isLeader;
+    $('btn-hint').disabled = !myTurn;
+
+    if (netMode && netState && netState.yourSeat === null) {
+      preview.className = '';
+      preview.textContent = T().spectating;
+      $('btn-play').disabled = true;
+      return;
+    }
+
+    if (sel.length === 0) {
+      preview.className = '';
+      if (myTurn) {
+        const anyMoves = generateValidPlays(hands[0], target);
+        preview.textContent = anyMoves.length === 0
+          ? T().noBeatPass
+          : (isLeader ? T().yourLeadSel : T().selToBeat);
+      } else {
+        preview.textContent = T().preSelect;
+      }
+      $('btn-play').disabled = true;
+      return;
+    }
+
+    const combo = classifyCombo(sel);
+    if (!combo) {
+      preview.className = 'invalid';
+      preview.textContent = T().notValid(sel.length);
+      $('btn-play').disabled = true;
+      return;
+    }
+
+    const playable = canBeat(combo, target);
+    if (!myTurn) {
+      preview.className = 'valid';
+      preview.textContent = T().ready(comboLabel(combo));
+      $('btn-play').disabled = true;
+    } else if (playable) {
+      preview.className = 'valid';
+      preview.textContent = T().playable(comboLabel(combo));
+      $('btn-play').disabled = false;
+    } else {
+      preview.className = 'invalid';
+      preview.textContent = T().doesNotBeat(comboLabel(combo), comboLabel(target));
+      $('btn-play').disabled = true;
+    }
+  }
+
+  // ---- Turn Execution & Game Loop ----
+  function startRound(resetScores = false) {
+    clearTimeout(aiTimer);
+    clearTimeout(trickClearTimer);
+    if (resetScores) {
+      scores = [0, 0, 0, 0];
+      roundNumber = 1;
+      lastWinner = null;
+    }
+
+    const deck = buildDoubleDeck();
+    hands = [
+      deck.slice(0, 27),
+      deck.slice(27, 54),
+      deck.slice(54, 81),
+      deck.slice(81, 108)
+    ];
+    for (let p = 0; p < 4; p++) sortHand(hands[p], false);
+
+    cardsPlayedCount = [0, 0, 0, 0];
+    selectedIds.clear();
+    hintCandidates = [];
+    hintIndex = 0;
+    currentTrick = null;
+    passCount = 0;
+    roundOver = false;
+    $('round-modal').classList.add('hidden');
+    clearAllSlots();
+
+    // Determine starting player: lastWinner if available, else holder of first 3♦
+    if (lastWinner !== null) {
+      currentTurn = lastWinner;
+    } else {
+      currentTurn = hands.findIndex(h => h.some(c => c.val === 3 && c.suit === '♦'));
+      if (currentTurn < 0) currentTurn = 0;
+    }
+
+    renderAllSeats();
+    updateCenterBanner();
+    $('status-text').textContent = currentTurn === 0
+      ? T().youStart
+      : T().startsRound(playerName(currentTurn));
+
+    if (currentTurn !== 0) {
+      stopTurnClock();
+      scheduleAiTurn();
+    } else {
+      startTurnClock(HUMAN_TURN_SECONDS);
+    }
+  }
+
+  function renderTurnTimer() {
+    const el = $('turn-timer');
+    if (turnTimeLeft === null || (netMode ? netState?.phase !== 'playing' : roundOver)) {
+      el.classList.add('hidden');
+      el.classList.remove('warn');
+      return;
+    }
+    el.textContent = `${turnTimeLeft}s`;
+    el.classList.remove('hidden');
+    el.classList.toggle('warn', turnTimeLeft <= 20);
+  }
+
+  function stopTurnClock() {
+    clearInterval(turnClockTimer);
+    turnClockTimer = null;
+    turnTimeLeft = null;
+    renderTurnTimer();
+  }
+
+  function startTurnClock(seconds) {
+    clearInterval(turnClockTimer);
+    turnTimeLeft = Math.max(0, Math.round(seconds));
+    renderTurnTimer();
+    turnClockTimer = setInterval(() => {
+      if (turnTimeLeft === null) return;
+      if (turnTimeLeft > 0) turnTimeLeft--;
+      renderTurnTimer();
+      if (turnTimeLeft <= 0) {
+        clearInterval(turnClockTimer);
+        turnClockTimer = null;
+        if (!netMode && !roundOver && currentTurn === 0) {
+          if (!isFreeLeadForMe()) {
+            executePass(0);
+          } else if (hands[0].length) {
+            const smallest = hands[0].reduce((a, b) =>
+              (a.val < b.val || (a.val === b.val && a.suitOrder < b.suitOrder)) ? a : b
+            );
+            const combo = classifyCombo([smallest]);
+            if (combo) executePlay(0, [smallest], combo);
+          }
+        }
+      }
+    }, 1000);
+  }
+
+  function executePlay(playerIdx, cards, combo) {
+    clearTimeout(trickClearTimer);
+    const idSet = new Set(cards.map(c => c.id));
+    hands[playerIdx] = hands[playerIdx].filter(c => !idSet.has(c.id));
+    cardsPlayedCount[playerIdx] += cards.length;
+
+    if (playerIdx === 0) {
+      selectedIds.clear();
+      hintCandidates = [];
+      hintIndex = 0;
+    }
+
+    // If starting a fresh trick, clear old pass/play tags
+    if (!currentTrick || currentTrick.playerIndex === playerIdx) {
+      clearAllSlots();
+    }
+
+    currentTrick = { playerIndex: playerIdx, combo, cards };
+    passCount = 0;
+
+    if (combo.isStraightFlush) playBombSfx(true);
+    else if (combo.isBomb) playBombSfx(false);
+    else playCardSnap(false);
+
+    renderSlotPlay(playerIdx, cards, combo);
+
+    // Check victory
+    if (hands[playerIdx].length === 0) {
+      finishRound(playerIdx);
+      return;
+    }
+
+    advanceTurn();
+  }
+
+  function executePass(playerIdx) {
+    renderSlotPass(playerIdx);
+    passCount++;
+
+    if (passCount >= 3 && currentTrick) {
+      // All 3 other players passed — trick winner gets a fresh free lead!
+      const winnerIdx = currentTrick.playerIndex;
+      currentTrick = null;
+      passCount = 0;
+      currentTurn = winnerIdx;
+      hintCandidates = [];
+      hintIndex = 0;
+      renderAllSeats();
+      updateCenterBanner();
+      $('status-text').textContent = winnerIdx === 0
+        ? T().everyonePassedYou
+        : T().everyonePassed(playerName(winnerIdx));
+      trickClearTimer = setTimeout(() => {
+        if (roundOver || currentTrick !== null) return;
+        clearAllSlots();
+        if (currentTurn !== 0) scheduleAiTurn();
+        else startTurnClock(HUMAN_TURN_SECONDS);
+      }, 450);
+      return;
+    }
+
+    advanceTurn();
+  }
+
+  function advanceTurn() {
+    currentTurn = (currentTurn + 1) % 4;
+    hintCandidates = [];
+    hintIndex = 0;
+    renderAllSeats();
+    updateCenterBanner();
+    if (currentTurn !== 0) {
+      stopTurnClock();
+      scheduleAiTurn();
+    } else {
+      startTurnClock(HUMAN_TURN_SECONDS);
+    }
+  }
+
+  function scheduleAiTurn() {
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(() => {
+      if (roundOver || currentTurn === 0) return;
+      const move = chooseAiMove(currentTurn);
+      if (move) executePlay(currentTurn, move.cards, move.combo);
+      else executePass(currentTurn);
+    }, 720);
+  }
+
+  function finishRound(winnerIdx) {
+    roundOver = true;
+    lastWinner = winnerIdx;
+    clearTimeout(aiTimer);
+    stopTurnClock();
+    renderAllSeats();
+
+    if (winnerIdx === 0) playWinCheer();
+    else playLoseBoo();
+
+    // Pao De Kuai scoring:
+    // Losers pay 1 pt per remaining card (0 penalty if only 1 card left; 2x penalty if shut out with all 27 cards!).
+    const deltas = [0, 0, 0, 0];
+    let winnerGain = 0;
+    for (let p = 0; p < 4; p++) {
+      if (p === winnerIdx) continue;
+      const left = hands[p].length;
+      let penalty = left <= 1 ? 0 : left;
+      if (cardsPlayedCount[p] === 0 && left === 27) penalty *= 2;
+      deltas[p] = -penalty;
+      winnerGain += penalty;
+    }
+    deltas[winnerIdx] = winnerGain;
+    for (let p = 0; p < 4; p++) scores[p] += deltas[p];
+
+    renderAllSeats();
+    $('status-text').textContent = winnerIdx === 0
+      ? T().youWonRound
+      : T().wonRound(playerName(winnerIdx));
+    $('beat-info').textContent = T().roundComplete(roundNumber);
+
+    $('modal-title').textContent = winnerIdx === 0 ? T().victory : T().winsRound(playerName(winnerIdx), roundNumber);
+    $('modal-subtitle').textContent = winnerIdx === 0
+      ? T().youEarned(winnerGain)
+      : T().youHad(hands[0].length, deltas[0]);
+
+    const tbody = $('modal-tbody');
+    tbody.innerHTML = '';
+    for (let p = 0; p < 4; p++) {
+      const tr = document.createElement('tr');
+      if (p === winnerIdx) tr.className = 'winner-row';
+      const left = hands[p].length;
+      const shutout = (p !== winnerIdx && cardsPlayedCount[p] === 0 && left === 27) ? T().shutout : '';
+      const sign = deltas[p] > 0 ? '+' : '';
+      tr.innerHTML =
+        `<td>${p === winnerIdx ? '👑 ' : ''}${playerName(p)}</td>` +
+        `<td>${left}${shutout}</td>` +
+        `<td>${sign}${deltas[p]}</td>` +
+        `<td>${scores[p]}</td>`;
+      tbody.appendChild(tr);
+    }
+
+    setTimeout(() => $('round-modal').classList.remove('hidden'), 650);
+  }
+
+  // ---- LAN Multiplayer Client & Perspective Renderer ----
+  function getOrCreateToken() {
+    let tok = sessionStorage.getItem('pdk_player_token');
+    if (!tok) {
+      tok = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      sessionStorage.setItem('pdk_player_token', tok);
+    }
+    return tok;
+  }
+
+  function getSavedName() {
+    return localStorage.getItem('pdk_player_name') || `Player ${Math.floor(10 + Math.random() * 89)}`;
+  }
+
+  function getInitialRoom() {
+    const params = new URLSearchParams(location.search);
+    return (params.get('room') || 'HOME').trim().toUpperCase().slice(0, 12) || 'HOME';
+  }
+
+  const myToken = getOrCreateToken();
+  let myRoom = getInitialRoom();
+  let myName = getSavedName();
+
+  async function sendNetAction(action, extra = {}) {
+    try {
+      const resp = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, token: myToken, room: myRoom, ...extra })
+      });
+      if (resp.status === 401) {
+        location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+        return { ok: false, error: 'Authentication required' };
+      }
+      const data = await resp.json();
+      if (!data.ok && data.error) {
+        $('lobby-error').textContent = data.error;
+      } else {
+        $('lobby-error').textContent = '';
+      }
+      return data;
+    } catch (err) {
+      $('lobby-error').textContent = T().cannotReach;
+      return { ok: false, error: String(err) };
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, ch => (
+      ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'
+    ));
+  }
+
+  function absToRelSeat(absSeat) {
+    const base = (netState && netState.yourSeat !== null) ? netState.yourSeat : 0;
+    return (absSeat - base + 4) % 4;
+  }
+
+  function relToAbsSeat(relPos) {
+    const base = (netState && netState.yourSeat !== null) ? netState.yourSeat : 0;
+    return (base + relPos) % 4;
+  }
+
+  function renderLobbyModal() {
+    if (!netState) return;
+    const urls = (netState.lanUrls && netState.lanUrls.length > 0)
+      ? netState.lanUrls
+      : [location.origin];
+    const shareBase = urls[0];
+    const shareFull = myRoom === 'HOME' ? shareBase : `${shareBase}/?room=${encodeURIComponent(myRoom)}`;
+    $('lan-share-url').textContent = shareFull;
+
+    $('lobby-conn-status').textContent =
+      T().connStatus(netState.roomId, netState.phase === 'lobby' ? T().waitingInLobby : T().gameInProgress);
+    $('btn-close-lobby').classList.toggle('hidden', netState.phase === 'lobby');
+
+    const grid = $('lobby-seats-grid');
+    grid.innerHTML = '';
+    let humanCnt = 0, aiCnt = 0;
+
+    for (const st of netState.seats) {
+      if (st.isHuman) humanCnt++;
+      else if (st.isAi) aiCnt++;
+
+      const card = document.createElement('div');
+      card.className = 'lobby-seat-card' + (st.isYou ? ' you-seat' : '');
+
+      const dotHtml = st.isHuman
+        ? `<span class="online-dot ${st.connected ? '' : 'offline'}" title="${st.connected ? T().online : T().offline}"></span>`
+        : '';
+      const youTag = st.isYou ? ` <span style="color:var(--gold);">${T().youTag}</span>` : '';
+      const hostTag = (netState.isHost && st.isHuman) ? ` <span title="${T().hostTag}">👑</span>` : '';
+
+      let statusLabel = '';
+      if (st.isHuman) statusLabel = `${escapeHtml(st.name)}${youTag}${hostTag}`;
+      else if (st.isAi) statusLabel = `${escapeHtml(st.name)}${T().aiBot}`;
+      else if (st.mode === 'closed') statusLabel = T().closedSeat;
+      else statusLabel = T().openSeat;
+
+      let btns = '';
+      if (netState.phase === 'lobby') {
+        if (st.isYou) {
+          btns += `<button class="secondary small" data-lobby-act="leave">${T().standUp}</button>`;
+        } else if (!st.isHuman) {
+          btns += `<button class="small" data-lobby-act="sit" data-seat="${st.seat}">${T().sitHere}</button>`;
+          if (st.isAi) {
+            btns += `<button class="secondary small" data-lobby-act="mode" data-seat="${st.seat}" data-mode="open">${T().removeAi}</button>`;
+          } else {
+            btns += `<button class="secondary small" data-lobby-act="mode" data-seat="${st.seat}" data-mode="ai">${T().addAi}</button>`;
+          }
+        } else if (!st.connected) {
+          btns += `<button class="secondary small" data-lobby-act="kick" data-seat="${st.seat}">${T().freeSeat}</button>`;
+        }
+        if (netState.isHost && st.isHuman && !st.isYou) {
+          btns += `<button class="secondary small" data-lobby-act="kick" data-seat="${st.seat}">${T().kickPlayer}</button>`;
+        }
+      }
+
+      card.innerHTML =
+        `<div class="lobby-seat-top">` +
+          `<div class="lobby-seat-who"><span>${st.avatar}</span> ${dotHtml} <span>${statusLabel}</span></div>` +
+          `<span class="lobby-seat-dir">Seat ${st.seat + 1} • ${st.dir}</span>` +
+        `</div>` +
+        `<div style="font-size:.78rem; color:#94a3b8;">${T().totalScore} <strong style="color:#e2e8f0;">${st.score}</strong></div>` +
+        `<div class="lobby-seat-actions">${btns}</div>`;
+      grid.appendChild(card);
+    }
+
+    const totalActive = humanCnt + aiCnt;
+    $('lobby-seat-summary').textContent = T().seatSummary(humanCnt, aiCnt, totalActive);
+
+    const startBtn = $('btn-start-lan');
+    startBtn.disabled = totalActive < 2;
+    startBtn.textContent = netState.phase === 'lobby'
+      ? T().startLan(totalActive)
+      : T().dealLan(totalActive);
+  }
+
+  $('lobby-seats-grid').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-lobby-act]');
+    if (!btn) return;
+    const act = btn.dataset.lobbyAct;
+    const seat = Number(btn.dataset.seat);
+    if (act === 'sit') sendNetAction('take_seat', { seat });
+    else if (act === 'leave') sendNetAction('leave_seat');
+    else if (act === 'mode') sendNetAction('set_seat_mode', { seat, mode: btn.dataset.mode });
+    else if (act === 'kick') sendNetAction('kick_seat', { seat });
+  });
+
+  function renderNetTable() {
+    if (!netState) return;
+    roundOver = netState.phase !== 'playing';
+    $('emote-bar').classList.toggle('hidden', false);
+    $('btn-modal-lobby').classList.remove('hidden');
+    $('btn-logout').classList.toggle('hidden', !netState.authEnabled);
+
+    const humanCnt = netState.seats.filter(s => s.isHuman && s.inRound).length;
+    const aiCnt = netState.seats.filter(s => s.isAi && s.inRound).length;
+    $('mode-badge').textContent = T().modeBadgeLan(netState.roomId, humanCnt, aiCnt);
+    $('cards-each-info').textContent = T().activePlayers(netState.activeSeats.length || (humanCnt + aiCnt));
+    $('round-num').textContent = String(netState.roundNumber);
+
+    // Sync local player hand while keeping still-valid pre-selections
+    hands[0] = [...(netState.yourHand || [])];
+    const validIds = new Set(hands[0].map(c => c.id));
+    for (const id of [...selectedIds]) {
+      if (!validIds.has(id)) selectedIds.delete(id);
+    }
+
+    const trickKey = `${netState.phase}|${netState.currentTurn}|${netState.currentTrick ? netState.currentTrick.playerIndex + ':' + netState.currentTrick.combo.label : 'free'}`;
+    if (trickKey !== lastTrickKey) {
+      lastTrickKey = trickKey;
+      hintCandidates = [];
+      hintIndex = 0;
+    }
+
+    for (let rel = 0; rel < 4; rel++) {
+      const abs = relToAbsSeat(rel);
+      const st = netState.seats[abs];
+      const seatEl = $(`seat-${rel}`);
+      $(`avatar-${rel}`).textContent = st.avatar;
+      if (st.isYou) $(`name-${rel}`).textContent = `${st.name}${T().youTag}`;
+      else $(`name-${rel}`).textContent = `${st.name} (${st.dir})`;
+      $(`score-${rel}`).textContent = String(st.score);
+
+      seatEl.classList.toggle('inactive-seat', !st.inRound);
+      seatEl.classList.toggle('active-turn', netState.phase === 'playing' && netState.currentTurn === abs);
+
+      const badge = $(`count-${rel}`);
+      if (!st.inRound) {
+        badge.textContent = T().emptySeat;
+        badge.classList.remove('danger');
+      } else {
+        badge.textContent = lang === 'zh' ? `${st.cardCount} 张` : `${st.cardCount} card${st.cardCount === 1 ? '' : 's'}`;
+        badge.classList.toggle('danger', st.cardCount > 0 && st.cardCount <= 3);
+      }
+
+      if (rel > 0) {
+        const fan = $(`fan-${rel}`);
+        fan.innerHTML = '';
+        if (st.inRound) {
+          const backs = Math.min(st.cardCount, 12);
+          for (let i = 0; i < backs; i++) {
+            const b = document.createElement('div');
+            b.className = 'mini-back';
+            fan.appendChild(b);
+          }
+        }
+      }
+
+      // Render table slot play/pass
+      const slotInfo = netState.slotStates ? netState.slotStates[abs] : null;
+      if (!slotInfo) {
+        $(`slot-${rel}`).innerHTML = '';
+      } else if (slotInfo.kind === 'pass') {
+        renderSlotPass(rel);
+      } else if (slotInfo.kind === 'play') {
+        renderSlotPlay(rel, slotInfo.cards, slotInfo.combo);
+      }
+    }
+
+    const mySeatObj = netState.yourSeat !== null ? netState.seats[netState.yourSeat] : null;
+    $('human-score-top').textContent = mySeatObj ? String(mySeatObj.score) : '0';
+
+    // Center status text
+    if (netState.phase === 'lobby') {
+      stopTurnClock();
+      $('status-text').textContent = T().waitingLobby;
+      $('beat-info').textContent = T().configureLobby;
+    } else if (netState.phase === 'playing') {
+      const turnSeat = netState.seats[netState.currentTurn];
+      $('status-text').textContent = turnSeat.isYou ? T().yourTurn : T().turnOf(turnSeat.name);
+      if (!netState.currentTrick || netState.currentTrick.playerIndex === netState.currentTurn) {
+        $('beat-info').textContent = T().freeLead;
+      } else {
+        const leaderName = netState.seats[netState.currentTrick.playerIndex].name;
+        $('beat-info').textContent = T().toBeat(leaderName, comboLabel(netState.currentTrick.combo));
+      }
+      if (typeof netState.turnTimeLeft === 'number') startTurnClock(netState.turnTimeLeft);
+      else stopTurnClock();
+    } else if (netState.phase === 'round_over' && netState.roundResult) {
+      stopTurnClock();
+      const rr = netState.roundResult;
+      $('status-text').textContent = rr.winnerSeat === netState.yourSeat
+        ? T().youWonRound
+        : T().wonRound(rr.winnerName);
+      $('beat-info').textContent = T().roundComplete(rr.roundNumber);
+    }
+
+    renderHumanHand();
+    updateHumanControls();
+
+    // Handle audio & modals for newly arrived events
+    if (netState.lastEvent && netState.lastEvent.id !== lastSeenEventId) {
+      const isFirstSync = lastSeenEventId === null;
+      lastSeenEventId = netState.lastEvent.id;
+      if (!isFirstSync) {
+        const ev = netState.lastEvent;
+        if (ev.kind === 'play' && ev.combo) {
+          if (ev.combo.isStraightFlush) playBombSfx(true);
+          else if (ev.combo.isBomb) playBombSfx(false);
+          else playCardSnap(false);
+        } else if (ev.kind === 'win') {
+          if (ev.winner === netState.yourSeat) playWinCheer();
+          else playLoseBoo();
+        }
+      }
+    }
+
+    // Chat toast notification
+    if (netState.chatLog && netState.chatLog.length > 0) {
+      const latest = netState.chatLog[netState.chatLog.length - 1];
+      if (latest.ts > lastChatTs) {
+        lastChatTs = latest.ts;
+        const toast = $('chat-toast');
+        toast.textContent = `${latest.sender}: ${latest.text}`;
+        toast.classList.remove('hidden');
+        clearTimeout(chatToastTimer);
+        chatToastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+      }
+    }
+
+    const phaseChanged = netState.phase !== lastNetPhase;
+    lastNetPhase = netState.phase;
+
+    // Lobby visibility & Round Result modal
+    if (netState.phase === 'lobby') {
+      $('round-modal').classList.add('hidden');
+      $('lobby-modal').classList.remove('hidden');
+    } else if (netState.phase === 'playing') {
+      $('round-modal').classList.add('hidden');
+      if (phaseChanged) $('lobby-modal').classList.add('hidden');
+    } else if (netState.phase === 'round_over' && netState.roundResult) {
+      const rr = netState.roundResult;
+      const youWon = rr.winnerSeat === netState.yourSeat;
+      $('modal-title').textContent = youWon
+        ? T().victory
+        : T().winsRound(rr.winnerName, rr.roundNumber);
+      const myRow = rr.rows.find(r => r.seat === netState.yourSeat);
+      $('modal-subtitle').textContent = youWon
+        ? T().youEarned(rr.winnerGain)
+        : (myRow ? T().youHad(myRow.cardsLeft, myRow.delta) : '');
+      const tbody = $('modal-tbody');
+      tbody.innerHTML = '';
+      for (const r of rr.rows) {
+        const tr = document.createElement('tr');
+        if (r.isWinner) tr.className = 'winner-row';
+        const shut = r.shutout ? T().shutout : '';
+        const sign = r.delta > 0 ? '+' : '';
+        tr.innerHTML =
+          `<td>${r.isWinner ? '👑 ' : ''}${escapeHtml(r.name)}</td>` +
+          `<td>${r.cardsLeft}${shut}</td>` +
+          `<td>${sign}${r.delta}</td>` +
+          `<td>${r.total}</td>`;
+        tbody.appendChild(tr);
+      }
+      $('round-modal').classList.remove('hidden');
+    }
+
+    renderLobbyModal();
+  }
+
+  function connectLanServer() {
+    if (netEventSource) {
+      netEventSource.close();
+      netEventSource = null;
+    }
+    netMode = true;
+    lastSeenEventId = null;
+    $('inp-player-name').value = myName;
+    $('inp-room-id').value = myRoom;
+
+    // Hub "Watch" button: join without claiming a seat until the player sits down
+    const watchMode = sessionStorage.getItem('pdk_watch_mode') === '1';
+    if (watchMode) {
+      sessionStorage.removeItem('pdk_watch_mode');
+      sendNetAction('join', { name: myName, spectate: true });
+    } else {
+      sendNetAction('join', { name: myName });
+    }
+
+    const es = new EventSource(`/api/events?token=${encodeURIComponent(myToken)}&room=${encodeURIComponent(myRoom)}`);
+    netEventSource = es;
+    es.onmessage = ev => {
+      try {
+        netState = JSON.parse(ev.data);
+        renderNetTable();
+      } catch (_) {}
+    };
+    es.onerror = () => {
+      $('lobby-conn-status').textContent = T().reconnecting;
+    };
+  }
+
+  function switchToOfflineSolo() {
+    if (netEventSource) {
+      netEventSource.close();
+      netEventSource = null;
+    }
+    netMode = false;
+    netState = null;
+    $('lobby-modal').classList.add('hidden');
+    $('emote-bar').classList.add('hidden');
+    $('btn-modal-lobby').classList.add('hidden');
+    $('mode-badge').textContent = T().modeBadgeOffline;
+    startRound(true);
+  }
+
+  // ---- Human Player Button Handlers (Dual LAN + Offline) ----
+  $('btn-play').addEventListener('click', async () => {
+    if (!isMyTurnActive()) return;
+    const sel = getSelectedCards();
+    const combo = classifyCombo(sel);
+    const target = getActiveTargetCombo();
+    if (!combo || !canBeat(combo, target)) return;
+
+    if (netMode) {
+      const ids = sel.map(c => c.id);
+      selectedIds.clear();
+      updateHumanControls();
+      await sendNetAction('play', { cardIds: ids });
+    } else {
+      executePlay(0, sel, combo);
+    }
+  });
+
+  $('btn-pass').addEventListener('click', async () => {
+    if (!isMyTurnActive() || isFreeLeadForMe()) return;
+    selectedIds.clear();
+    renderHumanHand();
+    if (netMode) {
+      await sendNetAction('pass');
+    } else {
+      executePass(0);
+    }
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    selectedIds.clear();
+    renderHumanHand();
+    updateHumanControls();
+  });
+
+  $('btn-hint').addEventListener('click', () => {
+    if (!isMyTurnActive()) return;
+    const target = getActiveTargetCombo();
+    if (hintCandidates.length === 0) {
+      hintCandidates = generateValidPlays(hands[0], target);
+      hintIndex = 0;
+    }
+    if (hintCandidates.length === 0) {
+      selectedIds.clear();
+      renderHumanHand();
+      updateHumanControls();
+      $('selection-preview').className = 'invalid';
+      $('selection-preview').textContent = T().noValidPlay;
+      return;
+    }
+    const pick = hintCandidates[hintIndex % hintCandidates.length];
+    hintIndex++;
+    selectedIds = new Set(pick.cards.map(c => c.id));
+    renderHumanHand();
+    updateHumanControls();
+  });
+
+  $('btn-sort').addEventListener('click', () => {
+    sortByGroup = !sortByGroup;
+    $('btn-sort').textContent = sortByGroup ? T().sortGroup : T().sortRank;
+    renderHumanHand();
+  });
+
+  $('btn-music').addEventListener('click', toggleMusic);
+
+  $('btn-sfx').addEventListener('click', () => {
+    sfxOn = !sfxOn;
+    $('btn-sfx').textContent = sfxOn ? T().sfxOn : T().sfxOff;
+  });
+
+  $('btn-logout').addEventListener('click', async () => {
+    if (!netMode) return;
+    if (netEventSource) { netEventSource.close(); netEventSource = null; }
+    await fetch('/api/logout', { method: 'POST' });
+    location.href = '/login';
+  });
+
+  $('btn-restart').addEventListener('click', () => {
+    if (netMode) {
+      $('lobby-modal').classList.add('hidden');
+      sendNetAction('start_game', { resetScores: false });
+    } else {
+      startRound(true);
+    }
+  });
+
+  $('btn-next-round').addEventListener('click', () => {
+    if (netMode) {
+      sendNetAction('next_round');
+    } else {
+      roundNumber++;
+      startRound(false);
+    }
+  });
+
+  // Lobby & Emote Controls
+  $('btn-lobby').addEventListener('click', () => {
+    if (!netMode) {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        connectLanServer();
+        $('lobby-modal').classList.remove('hidden');
+      } else {
+        $('lobby-conn-status').textContent = T().localFileNote;
+        $('lan-share-url').textContent = 'python3 run_fast_lan_server.py';
+        $('lobby-seats-grid').innerHTML = '';
+        $('btn-start-lan').disabled = true;
+        $('btn-close-lobby').classList.remove('hidden');
+        $('lobby-modal').classList.remove('hidden');
+      }
+      return;
+    }
+    renderLobbyModal();
+    $('lobby-modal').classList.remove('hidden');
+  });
+
+  $('btn-modal-lobby').addEventListener('click', () => {
+    if (netMode) sendNetAction('return_lobby');
+  });
+
+  $('btn-close-lobby').addEventListener('click', () => {
+    $('lobby-modal').classList.add('hidden');
+  });
+
+  $('btn-offline-solo').addEventListener('click', switchToOfflineSolo);
+
+  $('btn-copy-url').addEventListener('click', () => {
+    const txt = $('lan-share-url').textContent;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() => {
+        $('btn-copy-url').textContent = T().copied;
+        setTimeout(() => { $('btn-copy-url').textContent = T().copyLink; }, 1600);
+      });
+    }
+  });
+
+  $('btn-save-profile').addEventListener('click', () => {
+    const newName = ($('inp-player-name').value || '').trim().slice(0, 18) || myName;
+    const newRoom = ($('inp-room-id').value || 'HOME').trim().toUpperCase().slice(0, 12) || 'HOME';
+    myName = newName;
+    localStorage.setItem('pdk_player_name', myName);
+    if (newRoom !== myRoom) {
+      myRoom = newRoom;
+      connectLanServer();
+    } else if (netMode) {
+      sendNetAction('join', { name: myName });
+    }
+  });
+
+  $('btn-fill-ai').addEventListener('click', () => {
+    if (netMode) sendNetAction('fill_ai', { enabled: true });
+  });
+
+  $('btn-no-ai').addEventListener('click', () => {
+    if (netMode) sendNetAction('fill_ai', { enabled: false });
+  });
+
+  $('btn-start-lan').addEventListener('click', async () => {
+    if (!netMode) return;
+    const res = await sendNetAction('start_game', { resetScores: false });
+    if (res && res.ok) $('lobby-modal').classList.add('hidden');
+  });
+
+  document.querySelectorAll('.emote-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      if (netMode) sendNetAction('chat', { text: lang === 'zh' ? b.dataset.emoteZh : b.dataset.emote });
+    });
+  });
+
+  // ---- Language Toggle ----
+  function applyLang() {
+    const t = T();
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('hub-link').innerHTML = lang === 'zh' ? '&larr;返回大厅' : '&larr; Hub';
+    $('btn-lang').textContent = t.langBtn;
+    $('btn-music').textContent = musicOn ? t.musicOn : t.musicOff;
+    $('btn-sfx').textContent = sfxOn ? t.sfxOn : t.sfxOff;
+    $('btn-sort').textContent = sortByGroup ? t.sortGroup : t.sortRank;
+    $('btn-play').textContent = t.play;
+    $('btn-hint').textContent = t.hint;
+    $('btn-pass').textContent = t.pass;
+    $('btn-clear').textContent = t.clear;
+    $('btn-restart').textContent = t.newGame;
+    $('btn-logout').textContent = t.lock;
+    $('btn-lobby').textContent = t.lobby;
+    $('rank-info').textContent = t.rankInfo;
+    $('cards-each-info').textContent = t.cardsEach;
+    $('bomb-info-1').textContent = t.bombInfo;
+    $('bomb-info-2').textContent = t.bombInfo2;
+    $('score-label').textContent = lang === 'zh' ? '你的得分：' : 'Your Score: ';
+    $('manual-summary').textContent = t.manualSummary;
+    document.querySelectorAll('.manual-grid').forEach(g => {
+      g.classList.toggle('hidden', g.dataset.lang !== lang);
+    });
+    $('lobby-modal').querySelector('.lobby-header h2').textContent = t.lobbyTitle;
+    $('btn-offline-solo').textContent = t.offlineSolo;
+    $('btn-copy-url').textContent = t.copyLink;
+    $('lan-url-note').textContent = t.openUrlNote;
+    $('lbl-your-name').textContent = t.yourName;
+    $('lbl-room').textContent = t.room;
+    $('inp-player-name').placeholder = t.nickname;
+    $('btn-save-profile').textContent = t.updateProfile;
+    $('btn-fill-ai').textContent = t.fillAi;
+    $('btn-no-ai').textContent = t.humansOnly;
+    $('btn-close-lobby').textContent = t.backToTable;
+    $('btn-modal-lobby').textContent = t.tableSetup;
+    $('btn-next-round').textContent = t.nextRound;
+    $('th-player').textContent = t.player;
+    $('th-cards-left').textContent = t.cardsLeft;
+    $('th-round-pts').textContent = t.roundPts;
+    $('th-total').textContent = t.total;
+    document.querySelectorAll('.emote-btn').forEach(b => {
+      b.textContent = lang === 'zh' ? b.dataset.emoteZh : b.dataset.emote;
+    });
+    // Re-render dynamic content in the new language
+    if (netState) {
+      renderNetTable();
+    } else {
+      renderAllSeats();
+      updateCenterBanner();
+      updateHumanControls();
+    }
+  }
+
+  $('btn-lang').addEventListener('click', () => {
+    lang = lang === 'en' ? 'zh' : 'en';
+    localStorage.setItem('pdk_lang', lang);
+    applyLang();
+  });
+
+  // Boot: Connect to LAN server if served via HTTP(S), otherwise start Offline Solo
+  if (netMode) {
+    connectLanServer();
+  } else {
+    switchToOfflineSolo();
+  }
+  applyLang();
+})();
+</script>
+</body>
+</html>

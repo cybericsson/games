@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>24 • 算24点</title>
+  <style>
+    :root {
+      --gold: #f0c75e;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at top, #1e3a8a, #0f172a 70%);
+      color: #eee;
+      font-family: Georgia, serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    h1 {
+      color: var(--gold);
+      margin: 4px 0;
+    }
+
+    .sub {
+      color: #93c5fd;
+      margin-bottom: 20px;
+    }
+
+    .cards {
+      display: flex;
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .card {
+      width: 84px;
+      height: 118px;
+      background: #fff;
+      color: #111;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.4rem;
+      font-weight: 800;
+      border: 2px solid #999;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .card.red {
+      color: #c00;
+    }
+
+    .card.used {
+      opacity: .3;
+      pointer-events: none;
+    }
+
+    .card.sel {
+      transform: translateY(-12px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
+      border-color: var(--gold);
+    }
+
+    .ops {
+      display: flex;
+      gap: 10px;
+      margin: 10px;
+    }
+
+    .ops button,
+    .btns button {
+      background: #1e3a8a;
+      color: #eee;
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .4;
+    }
+
+    .btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    #expr {
+      min-height: 30px;
+      font-size: 1.3rem;
+      color: var(--gold);
+      margin: 8px;
+      font-family: monospace;
+    }
+
+    #msg {
+      min-height: 26px;
+      font-size: 1rem;
+    }
+
+    .hud {
+      display: flex;
+      gap: 28px;
+      font-size: 1rem;
+    }
+
+    .hud b {
+      color: var(--gold);
+    }
+
+    a.hub {
+      color: var(--gold);
+      text-decoration: none;
+      font-size: .85rem;
+      align-self: flex-start;
+    }
+
+    #net-status {
+      color: #93c5fd;
+    }
+
+    .players {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 620px;
+      margin: 4px 0 8px;
+    }
+
+    .player-chip {
+      border: 1px solid rgba(240, 199, 94, .5);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: .82rem;
+      background: rgba(0, 0, 0, .28);
+    }
+
+    .player-chip.you {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    button,
+    .card {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .boards {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .board {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(0, 0, 0, .28);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: .9rem;
+    }
+
+    .board .who {
+      min-width: 90px;
+      color: #93c5fd;
+    }
+
+    .board.you .who {
+      color: var(--gold);
+    }
+
+    .board .ex {
+      font-family: monospace;
+      color: #e5e7eb;
+      overflow-wrap: anywhere;
+      flex: 1;
+    }
+
+    .board .n {
+      color: #94a3b8;
+      font-size: .8rem;
+    }
+
+    .board.winner {
+      outline: 2px solid var(--gold);
+    }
+
+    #fx {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      display: none;
+    }
+
+    #win-banner {
+      position: fixed;
+      inset: 0;
+      z-index: 51;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    #win-banner .big {
+      font-size: clamp(2.2rem, 9vw, 4.5rem);
+      color: var(--gold);
+      font-weight: 800;
+      text-shadow: 0 0 24px rgba(240, 199, 94, .8);
+      animation: flash .5s ease-in-out infinite alternate;
+    }
+
+    #win-banner .sol {
+      font-family: monospace;
+      font-size: clamp(1rem, 4vw, 1.6rem);
+      margin-top: 10px;
+      background: rgba(0, 0, 0, .55);
+      padding: 6px 14px;
+      border-radius: 8px;
+    }
+
+    @keyframes flash {
+      from {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      to {
+        opacity: .35;
+        transform: scale(1.08);
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 18px 12px;
+      }
+
+      h1 {
+        font-size: 1.55rem;
+        text-align: center;
+      }
+
+      .sub {
+        max-width: 340px;
+        margin: 4px 0 16px;
+        text-align: center;
+        line-height: 1.4;
+      }
+
+      .hud {
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        font-size: 1rem;
+      }
+
+      .cards {
+        width: 100%;
+        justify-content: center;
+        gap: clamp(6px, 2.5vw, 12px);
+        margin: 16px 0;
+      }
+
+      .card {
+        width: clamp(60px, 20vw, 76px);
+        height: clamp(92px, 30vw, 108px);
+        font-size: 2rem;
+      }
+
+      .card.sel {
+        transform: translateY(-8px);
+      }
+
+      .ops {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+        max-width: 380px;
+        gap: 8px;
+        margin: 10px 0;
+      }
+
+      .ops button,
+      .btns button {
+        min-height: 52px;
+        padding: 12px 8px;
+        font-size: 1.15rem;
+      }
+
+      .btns {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        max-width: 380px;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      #expr {
+        width: 100%;
+        min-height: 42px;
+        margin: 6px 0;
+        text-align: center;
+        overflow-wrap: anywhere;
+        font-size: 1.1rem;
+      }
+
+      #msg {
+        min-height: 42px;
+        text-align: center;
+        line-height: 1.4;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <a class="hub" href="card_hub.html" id="hub-link">&larr; Hub</a>
+  <h1>🎯 24 • 算24点</h1>
+  <div class="sub">Pick 4 cards, combine with + − × ÷ to make exactly 24</div>
+  <div class="hud">
+    <span>Score: <b id="score">0</b></span>
+    <span>Streak: <b id="streak">0</b></span>
+    <span>Time: <b id="time">100</b>s</span>
+    <span id="net-status">Connecting…</span>
+  </div>
+  <div class="players" id="players"></div>
+  <div class="cards" id="cards"></div>
+  <div id="expr"></div>
+  <div class="ops">
+    <button id="btn-lp">(</button>
+    <button id="btn-rp">)</button>
+    <button data-op="+">+</button>
+    <button data-op="-">−</button>
+    <button data-op="*">×</button>
+    <button data-op="/">÷</button>
+    <button id="btn-eq">=</button>
+  </div>
+  <div id="msg"></div>
+  <div class="boards" id="boards"></div>
+  <div class="btns">
+    <button id="btn-undo">↩ Undo</button>
+    <button id="btn-hint" title="Shows a solution, but you sit out the rest of this hand">💡 Hint</button>
+    <button id="btn-new">New Hand</button>
+  </div>
+  <canvas id="fx"></canvas>
+  <div id="win-banner">
+    <div class="big" id="win-name"></div>
+    <div class="sol" id="win-sol"></div>
+  </div>
+  <script>
+    if (localStorage.getItem('pdk_lang') === 'zh') document.getElementById('hub-link').innerHTML = '&larr;返回大厅';
+    const params = new URLSearchParams(location.search);
+    const myRoom = (params.get('room') || 'HOME').trim().toUpperCase().slice(0, 12) || 'HOME';
+    let myToken = sessionStorage.getItem('pdk_twentyfour_token');
+    if (!myToken) {
+      myToken = 't_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      sessionStorage.setItem('pdk_twentyfour_token', myToken);
+    }
+    let myName = localStorage.getItem('pdk_player_name') || `Player ${Math.floor(10 + Math.random() * 89)}`;
+    let deck = [], picked = [], used = [], tokens = [], timeLeft = 100, over = false;
+    let netState = null, es = null, winTimer = null, lastWinId = null;
+    setInterval(() => { if (!over && timeLeft > 0) { timeLeft--; document.getElementById('time').textContent = timeLeft; } }, 1000);
+
+    function celebrate(name, solution) {
+      const banner = document.getElementById('win-banner'), cv = document.getElementById('fx');
+      document.getElementById('win-name').textContent = `${name} wins! 24!`;
+      document.getElementById('win-sol').textContent = (solution || '').replace(/\*/g, '×').replace(/\//g, '÷') + ' = 24';
+      banner.style.display = 'flex'; cv.style.display = 'block';
+      const ctx = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
+      const parts = [], end = Date.now() + 5000;
+      let nextBurst = 0;
+      (function frame() {
+        const now = Date.now();
+        if (now >= end) { banner.style.display = 'none'; cv.style.display = 'none'; return; }
+        if (now >= nextBurst) {
+          const x = cv.width * (.15 + Math.random() * .7), y = cv.height * (.15 + Math.random() * .4), hue = Math.random() * 360;
+          for (let i = 0; i < 70; i++) {
+            const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 5;
+            parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 30, hue: hue + Math.random() * 40 });
+          }
+          nextBurst = now + 350;
+        }
+        ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalCompositeOperation = 'source-over';
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .985; p.life--;
+          if (p.life <= 0) { parts.splice(i, 1); continue; }
+          ctx.fillStyle = `hsla(${p.hue},100%,60%,${Math.min(1, p.life / 40)})`;
+          ctx.fillRect(p.x, p.y, 3, 3);
+        }
+        requestAnimationFrame(frame);
+      })();
+    }
+
+    function celebrate(name, solution) {
+      const banner = document.getElementById('win-banner'), cv = document.getElementById('fx');
+      document.getElementById('win-name').textContent = `${name} wins! 24!`;
+      document.getElementById('win-sol').textContent = (solution || '').replace(/\*/g, '×').replace(/\//g, '÷') + ' = 24';
+      banner.style.display = 'flex'; cv.style.display = 'block';
+      const ctx = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
+      const parts = [], end = Date.now() + 5000;
+      let nextBurst = 0;
+      (function frame() {
+        const now = Date.now();
+        if (now >= end) { banner.style.display = 'none'; cv.style.display = 'none'; return; }
+        if (now >= nextBurst) {
+          const x = cv.width * (.15 + Math.random() * .7), y = cv.height * (.15 + Math.random() * .4), hue = Math.random() * 360;
+          for (let i = 0; i < 70; i++) {
+            const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 5;
+            parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 30, hue: hue + Math.random() * 40 });
+          }
+          nextBurst = now + 350;
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 0, cv.width, cv.height);
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .985; p.life--;
+          if (p.life <= 0) { parts.splice(i, 1); continue; }
+          ctx.fillStyle = `hsla(${p.hue},100%,60%,${Math.min(1, p.life / 40)})`;
+          ctx.fillRect(p.x, p.y, 3, 3);
+        }
+        requestAnimationFrame(frame);
+      })();
+    }
+
+    function label(c) { return (c.r === 1 ? 'A' : c.r === 11 ? 'J' : c.r === 12 ? 'Q' : c.r === 13 ? 'K' : c.r) + c.s; }
+    function send(action, extra = {}) {
+      return fetch('/api/twentyfour/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, token: myToken, room: myRoom, name: myName, ...extra })
+      }).then(r => r.json()).then(j => {
+        if (j && j.ok === false && j.error) document.getElementById('msg').textContent = j.error;
+        return j;
+      });
+    }
+    function render() {
+      // Hint-takers sit out the rest of the hand; treat them like the round is over.
+      const locked = over || !!netState?.watching;
+      const el = document.getElementById('cards'); el.innerHTML = '';
+      deck.forEach((c, i) => {
+        const d = document.createElement('div');
+        d.className = 'card' + ((c.s === '♥' || c.s === '♦') ? ' red' : '') + (picked.includes(i) ? ' sel' : '') + (used.includes(i) ? ' used' : '');
+        d.textContent = label(c);
+        d.onclick = () => { if (locked) return; send('pick', { i }); };
+        el.appendChild(d);
+      });
+      document.getElementById('expr').textContent = tokens.map(t => t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ');
+      document.querySelectorAll('.ops button[data-op]').forEach(b => b.disabled = locked);
+      document.getElementById('btn-lp').disabled = locked;
+      document.getElementById('btn-rp').disabled = locked || !tokens.includes('(');
+      document.getElementById('btn-eq').disabled = locked;
+      document.getElementById('btn-hint').disabled = locked;
+      document.getElementById('btn-new').disabled = !!netState?.watching && !over;
+      document.getElementById('btn-undo').disabled = locked || !(tokens.length || picked.length);
+      const me = (netState?.players || []).find(p => p.isYou);
+      document.getElementById('score').textContent = me?.score || 0;
+      document.getElementById('streak').textContent = me?.streak || 0;
+      document.getElementById('time').textContent = timeLeft;
+      document.getElementById('msg').textContent = netState?.watching && netState?.hint
+        ? `Watching this hand. Hint: ${netState.hint}` : (netState?.msg || '');
+      const pl = document.getElementById('players'); pl.innerHTML = '';
+      // Live scratchpads: everyone sees what everyone is building.
+      const bd = document.getElementById('boards'); bd.innerHTML = '';
+      const fmtTok = t => t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t;
+      (netState?.players || []).forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'board' + (p.isYou ? ' you' : '') + (over && netState.winner === p.name ? ' winner' : '');
+        const who = document.createElement('span'); who.className = 'who'; who.textContent = p.isYou ? `${p.name} (you)` : p.name;
+        const ex = document.createElement('span'); ex.className = 'ex';
+        ex.textContent = p.watching ? '(watching - took a hint)' : ((p.tokens || []).map(fmtTok).join(' ') || '...');
+        const n = document.createElement('span'); n.className = 'n'; n.textContent = `${p.cardsUsed || 0}/4`;
+        row.append(who, ex, n); bd.appendChild(row);
+      });
+      (netState?.players || []).forEach(p => {
+        const chip = document.createElement('span');
+        chip.className = 'player-chip' + (p.isYou ? ' you' : '');
+        chip.textContent = `${p.name} • ${p.score}` + (p.watching ? ' (watching)' : '');
+        pl.appendChild(chip);
+      });
+      if (netState?.spectators) {
+        const chip = document.createElement('span');
+        chip.className = 'player-chip';
+        chip.textContent = `👁 ${netState.spectators}`;
+        pl.appendChild(chip);
+      }
+    }
+    function applyState(s) {
+      netState = s;
+      deck = s.cards || []; picked = s.picked || []; used = s.used || []; tokens = s.tokens || []; timeLeft = s.time || 0; over = !!s.over;
+      clearTimeout(winTimer);
+      render();
+      if (s.event && s.event.kind === 'win' && s.event.id !== lastWinId) {
+        // Skip the celebration for a win that happened before this page loaded.
+        if (lastWinId !== null) celebrate(s.event.name, s.event.solution);
+        lastWinId = s.event.id;
+      } else if (lastWinId === null) lastWinId = s.event?.kind === 'win' ? s.event.id : 0;
+      if (s.winner && s.winningSolution) {
+        document.getElementById('msg').textContent = `🏆 ${s.winner} wins! ${s.winningSolution} = 24`;
+        winTimer = setTimeout(() => { if (netState?.over) document.getElementById('msg').textContent = ''; }, 5000);
+      }
+    }
+    async function connect() {
+      await send('join');
+      if (es) es.close();
+      es = new EventSource(`/api/twentyfour/events?token=${encodeURIComponent(myToken)}&room=${encodeURIComponent(myRoom)}`);
+      es.onmessage = ev => { try { applyState(JSON.parse(ev.data)); } catch (_) { } };
+      es.onerror = () => { document.getElementById('net-status').textContent = 'Reconnecting…'; };
+      document.getElementById('net-status').textContent = `Room ${myRoom}`;
+    }
+    document.querySelectorAll('.ops button[data-op]').forEach(b => b.onclick = () => send('op', { op: b.dataset.op }));
+    document.getElementById('btn-lp').onclick = () => send('lp');
+    document.getElementById('btn-rp').onclick = () => send('rp');
+    document.getElementById('btn-eq').onclick = () => send('eq');
+    document.getElementById('btn-undo').onclick = () => send('undo');
+    document.getElementById('btn-hint').onclick = () => {
+      if (confirm('Taking a hint makes you a watcher until the next hand. Continue?')) send('hint');
+    };
+    document.getElementById('btn-new').onclick = () => send('newhand');
+    connect();
+  </script>
+</body>
+
+</html>

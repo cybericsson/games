@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Card Game Hub • 牌局大厅</title>
+<style>
+  :root { --gold: #f0c75e; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(ellipse at top, #14532d, #052e16 70%);
+    color: #eee; font-family: Georgia, 'Times New Roman', serif;
+    display: flex; flex-direction: column; align-items: center; padding: 48px 16px;
+  }
+  h1 { color: var(--gold); letter-spacing: 2px; margin: 0 0 6px; }
+  .sub { color: #a7f3d0; margin-bottom: 36px; }
+  .lang-switch {
+    display: inline-flex; gap: 4px; margin-bottom: 20px; padding: 4px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(240,199,94,.5); border-radius: 999px;
+  }
+  .lang-switch button {
+    border: 0; border-radius: 999px; padding: 7px 18px; cursor: pointer;
+    background: transparent; color: #cbd5e1; font-family: inherit; font-size: .95rem;
+  }
+  .lang-switch button[aria-pressed="true"] { background: var(--gold); color: #052e16; font-weight: 700; }
+  .lang-switch button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; max-width: 1100px; width: 100%; }
+  .table-card {
+    background: rgba(0,0,0,.35); border: 2px solid rgba(240,199,94,.5); border-radius: 14px;
+    padding: 28px 22px; text-decoration: none; color: #eee;
+    transition: transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .table-card:hover { transform: translateY(-4px); border-color: var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .table-card .icon { font-size: 42px; }
+  .table-card h2 { margin: 12px 0 4px; color: var(--gold); font-size: 1.25rem; }
+  .table-card .zh { color: #86efac; font-size: .95rem; margin-bottom: 10px; }
+  .table-card p { color: #cbd5e1; font-size: .85rem; line-height: 1.5; margin: 0; }
+  .namebar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(240,199,94,.4); border-radius: 12px;
+    padding: 10px 16px; max-width: 1100px; width: 100%; box-sizing: border-box;
+  }
+  .namebar label { color: var(--gold); font-size: .95rem; white-space: nowrap; }
+  .namebar input {
+    flex: 1; min-width: 0; background: rgba(255,255,255,.08); border: 1px solid rgba(240,199,94,.5);
+    border-radius: 8px; color: #eee; padding: 10px 12px; font-size: 1rem; font-family: inherit;
+  }
+  .namebar input:focus { outline: 2px solid var(--gold); }
+  .namebar .hint { color: #a7f3d0; font-size: .8rem; white-space: nowrap; }
+  .seats { margin-top: 12px; border-top: 1px dashed rgba(240,199,94,.35); padding-top: 8px; min-height: 22px; }
+  .seats .seat-label { color: #86efac; font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 4px; }
+  .seat-chip {
+    display: inline-block; border: 1px solid rgba(240,199,94,.5); border-radius: 999px;
+    padding: 2px 9px; font-size: .78rem; margin: 2px 3px 2px 0; background: rgba(0,0,0,.3); color: #fde68a;
+  }
+  .seat-chip.you { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+  .seat-chip.off { opacity: .5; text-decoration: line-through; }
+  .seats .none { color: #64748b; font-size: .78rem; font-style: italic; }
+  @media (max-width: 480px) {
+    body { padding: 24px 12px; }
+    .namebar { flex-wrap: wrap; }
+    .namebar .hint { width: 100%; white-space: normal; }
+  }
+</style>
+</head>
+<body>
+  <h1>🃏 <span data-i18n="title">CARD GAME HUB</span></h1>
+  <div class="sub" data-i18n="sub">牌局大厅 — pick a table</div>
+  <div class="lang-switch" role="group" aria-label="Language / 语言">
+    <button type="button" data-lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="zh" aria-pressed="false">中文</button>
+  </div>
+  <div class="namebar">
+    <label for="inp-name" data-i18n="nameLabel">Your name</label>
+    <input id="inp-name" type="text" maxlength="18" placeholder="e.g. Ray" autocomplete="nickname">
+    <span class="hint" data-i18n="hint">Set your name, then click a table to take a seat — everyone sees who sits where.</span>
+  </div>
+  <div class="tables">
+    <a class="table-card" href="run_fast_card_game.html">
+      <div class="icon">🏃</div>
+      <h2 data-i18n="pdkTitle">Pao De Kuai</h2>
+      <div class="zh" data-i18n="pdkZh">跑得快 — Run Fast</div>
+      <p data-i18n="pdkDesc">4 players, 2 decks (108 cards). First to empty the hand wins. LAN + solo vs AI.</p>
+      <div class="seats" data-table="pdk"><span class="seat-label" data-i18n="seated">Seated</span><span class="none" data-i18n="loading">loading…</span></div>
+    </a>
+    <a class="table-card" href="tuolaji.html">
+      <div class="icon">🚜</div>
+      <h2 data-i18n="tljTitle">Tuo La Ji (Sheng Ji)</h2>
+      <div class="zh" data-i18n="tljZh">拖拉机 / 升级</div>
+      <p data-i18n="tljDesc">4 players in 2 partnerships. Climb from 2 through A, grab tractors and points.</p>
+      <div class="seats" data-table="tlj"><span class="seat-label" data-i18n="seated">Seated</span><span class="none" data-i18n="loading">loading…</span></div>
+    </a>
+    <a class="table-card" href="twentyfour.html">
+      <div class="icon">🎯</div>
+      <h2 data-i18n="24Title">24</h2>
+      <div class="zh" data-i18n="24Zh">算24点</div>
+      <p data-i18n="24Desc">Multiplayer speed math: everyone races the same 4 cards. First correct 24 wins.</p>
+      <div class="seats" data-table="24"><span class="seat-label" data-i18n="seated">Seated</span><span class="none" data-i18n="loading">loading…</span></div>
+    </a>
+    <a class="table-card" href="guandan.html">
+      <div class="icon">💣</div>
+      <h2 data-i18n="gdTitle">Guan Dan</h2>
+      <div class="zh" data-i18n="gdZh">掼蛋</div>
+      <p data-i18n="gdDesc">4 players, partnership shedding. Close the round by going out; bombs double the stakes.</p>
+      <div class="seats" data-table="gd"><span class="seat-label" data-i18n="seated">Seated</span><span class="none" data-i18n="loading">loading…</span></div>
+    </a>
+    <a class="table-card" href="guandan2.html">
+      <div class="icon">🀄</div>
+      <h2 data-i18n="gd2Title">Guan Dan — Solo</h2>
+      <div class="zh" data-i18n="gd2Zh">掼蛋 — 单人对 AI</div>
+      <p data-i18n="gd2Desc">You plus one AI against two AIs. Wild heart level card, bombs and hints — no server needed.</p>
+      <div class="seats"><span class="seat-label" data-i18n="mode">Mode</span><span class="none" data-i18n="gd2Mode">solo vs 3 AI</span></div>
+    </a>
+    <a class="table-card" href="blackjack.html">
+      <div class="icon">🃏</div>
+      <h2 data-i18n="bjTitle">Blackjack</h2>
+      <div class="zh" data-i18n="bjZh">二十一点</div>
+      <p data-i18n="bjDesc">Beat the dealer to 21 without going bust. Hit, stand, double down.</p>
+      <div class="seats"><span class="seat-label" data-i18n="mode">Mode</span><span class="none" data-i18n="bjMode">solo vs dealer</span></div>
+    </a>
+    <a class="table-card" href="tetris.html">
+      <div class="icon">🧱</div>
+      <h2 data-i18n="tetTitle">Tetris</h2>
+      <div class="zh" data-i18n="tetZh">俄罗斯方块</div>
+      <p data-i18n="tetDesc">Stack falling blocks and clear lines. Speed rises as you level up.</p>
+      <div class="seats"><span class="seat-label" data-i18n="mode">Mode</span><span class="none" data-i18n="tetMode">solo</span></div>
+    </a>
+    <a class="table-card" href="status.html">
+      <div class="icon">🚀</div>
+      <h2 data-i18n="glimTitle">Splash Status</h2>
+      <div class="zh" data-i18n="glimZh">Splash 状态</div>
+      <p data-i18n="glimDesc">Live status dashboard for the local LLM server (Qwen4 / Glimmer 1.5) — health, performance, memory and requests.</p>
+      <div class="seats"><span class="seat-label" data-i18n="mode">Mode</span><span class="none" data-i18n="glimMode">live dashboard</span></div>
+    </a>
+  </div>
+<script>
+(function () {
+  const I18N = {
+    en: {
+      title: 'CARD GAME HUB', sub: '牌局大厅 — pick a table',
+      nameLabel: 'Your name', hint: 'Set your name, then click a table to take a seat — everyone sees who sits where.',
+      namePlaceholder: 'e.g. Ray',
+      pdkTitle: 'Pao De Kuai', pdkZh: '跑得快 — Run Fast',
+      pdkDesc: '4 players, 2 decks (108 cards). First to empty the hand wins. LAN + solo vs AI.',
+      tljTitle: 'Tuo La Ji (Sheng Ji)', tljZh: '拖拉机 / 升级',
+      tljDesc: '4 players in 2 partnerships. Climb from 2 through A, grab tractors and points.',
+      '24Title': '24', '24Zh': '算24点',
+      '24Desc': 'Multiplayer speed math: everyone races the same 4 cards. First correct 24 wins.',
+      gdTitle: 'Guan Dan', gdZh: '掼蛋',
+      gdDesc: '4 players, partnership shedding. Close the round by going out; bombs double the stakes.',
+      gd2Title: 'Guan Dan — Solo', gd2Zh: '掼蛋 — 单人对 AI',
+      gd2Desc: 'You plus one AI against two AIs. Wild heart level card, bombs and hints — no server needed.',
+      gd2Mode: 'solo vs 3 AI',
+      bjTitle: 'Blackjack', bjZh: '二十一点',
+      bjDesc: 'Beat the dealer to 21 without going bust. Hit, stand, double down.',
+      tetTitle: 'Tetris', tetZh: '俄罗斯方块',
+      tetDesc: 'Stack falling blocks and clear lines. Speed rises as you level up.',
+      glimTitle: 'Splash Status', glimZh: 'Splash 状态',
+      glimDesc: 'Live status dashboard for the local LLM server (Qwen4 / Glimmer 1.5) — health, performance, memory and requests.',
+      seated: 'Seated', mode: 'Mode', loading: 'loading…',
+      bjMode: 'solo vs dealer', tetMode: 'solo', glimMode: 'live dashboard',
+      emptyWatching: n => `empty • 👁 ${n} watching`,
+      emptyFirst: 'empty — be the first',
+      you: name => `${name} (you)`,
+    },
+    zh: {
+      title: '牌局大厅', sub: 'CARD GAME HUB — 选择一张牌桌',
+      nameLabel: '你的名字', hint: '先设置你的名字，然后点击一张牌桌入座 — 所有人都能看到谁坐在哪里。',
+      namePlaceholder: '例如：Ray',
+      pdkTitle: '跑得快', pdkZh: 'Pao De Kuai — Run Fast',
+      pdkDesc: '4 人对局，双副牌（108 张）。先出完手牌者获胜。支持局域网联机 + 单人对 AI。',
+      tljTitle: '拖拉机（升级）', tljZh: 'Tuo La Ji (Sheng Ji)',
+      tljDesc: '4 人分两队搭档。从 2 升到 A，抢拖拉机和分。',
+      '24Title': '算 24 点', '24Zh': '24',
+      '24Desc': '多人速算：所有人用同一组 4 张牌竞速。先算出 24 者获胜。',
+      gdTitle: '掼蛋', gdZh: 'Guan Dan',
+      gdDesc: '4 人搭档接龙出牌。先出完牌封顶；炸弹翻倍。',
+      gd2Title: '掼蛋 — 单人', gd2Zh: 'Guan Dan — Solo vs 3 AI',
+      gd2Desc: '你与一位 AI 搭档，对抗另外两位 AI。红桃级牌百搭、炸弹与提示，无需服务器。',
+      gd2Mode: '单人对 3 个 AI',
+      bjTitle: '二十一点', bjZh: 'Blackjack',
+      bjDesc: '不爆牌的前提下比庄家更接近 21 点。要牌、停牌、双倍。',
+      tetTitle: '俄罗斯方块', tetZh: 'Tetris',
+      tetDesc: '堆叠下落的方块，消除整行。升级后速度越来越快。',
+      glimTitle: 'Splash Status', glimZh: 'Splash 状态',
+      glimDesc: '本地 LLM 服务器（Qwen4 / Glimmer 1.5）实时状态面板 — 健康、性能、内存与请求。',
+      seated: '已入座', mode: '模式', loading: '加载中…',
+      bjMode: '单人对庄家', tetMode: '单人', glimMode: '实时面板',
+      emptyWatching: n => `空座 • 👁 ${n} 人观战`,
+      emptyFirst: '空座 — 来坐第一个吧',
+      you: name => `${name}（你）`,
+    },
+  };
+
+  let lang = localStorage.getItem('card_hub_lang');
+  if (lang !== 'en' && lang !== 'zh') {
+    lang = (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  }
+  const t = () => I18N[lang];
+
+  function applyLang() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const v = t()[el.dataset.i18n];
+      if (typeof v === 'string') el.textContent = v;
+    });
+    document.getElementById('inp-name').placeholder = t().namePlaceholder;
+    document.querySelectorAll('.lang-switch button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+    });
+    localStorage.setItem('card_hub_lang', lang);
+    refresh();
+  }
+
+  document.querySelectorAll('.lang-switch button').forEach(b => {
+    b.addEventListener('click', () => { lang = b.dataset.lang; applyLang(); });
+  });
+
+  const inp = document.getElementById('inp-name');
+  const saved = localStorage.getItem('pdk_player_name') || '';
+  inp.value = saved;
+  inp.addEventListener('change', () => {
+    const name = inp.value.trim().slice(0, 18);
+    if (name) localStorage.setItem('pdk_player_name', name);
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+
+  function renderSeats(el, players, spectators) {
+    el.querySelectorAll('.seat-chip, .none').forEach(n => n.remove());
+    if (!players.length) {
+      const s = document.createElement('span');
+      s.className = 'none';
+      s.textContent = spectators ? t().emptyWatching(spectators) : t().emptyFirst;
+      el.appendChild(s);
+      return;
+    }
+    players.forEach(p => {
+      const c = document.createElement('span');
+      c.className = 'seat-chip' + (p.you ? ' you' : '') + (p.connected === false ? ' off' : '');
+      c.textContent = p.you ? t().you(p.name) : p.name;
+      el.appendChild(c);
+    });
+    if (spectators) {
+      const c = document.createElement('span');
+      c.className = 'seat-chip';
+      c.textContent = `👁 ${spectators}`;
+      el.appendChild(c);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const resp = await fetch('/api/hub/seats', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      for (const key of ['pdk', 'tlj', '24', 'gd']) {
+        const el = document.querySelector(`.seats[data-table="${key}"]`);
+        if (el && data[key]) renderSeats(el, data[key].players || [], data[key].spectators || 0);
+      }
+    } catch (_) { /* keep last known seats */ }
+  }
+  applyLang();
+  setInterval(refresh, 4000);
+})();
+</script>
+</body>
+</html>

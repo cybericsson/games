@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blackjack</title>
+<style>
+  :root {
+    --felt: #134e9b;
+    --felt-dark: #0a2e5c;
+    --gold: #e8c547;
+    --card-w: 84px;
+    --card-h: 118px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
+    min-height: 100vh;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    user-select: none;
+  }
+  h1 {
+    font-size: 2rem;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-shadow: 0 2px 6px rgba(0,0,0,.5);
+    margin-bottom: 4px;
+  }
+  #bank {
+    font-size: 1rem;
+    margin-bottom: 12px;
+    background: rgba(0,0,0,.35);
+    padding: 6px 16px;
+    border-radius: 20px;
+  }
+  #bank span { color: var(--gold); font-weight: bold; }
+  .table {
+    width: 100%;
+    max-width: 760px: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .hand-area {
+    min-height: calc(var(--card-h) + 34px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .hand-label {
+    font-size: .85rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    opacity: .85;
+  }
+  .score {
+    background: rgba(0,0,0,.45);
+    border-radius: 12px;
+    padding: 2px 12px;
+    font-weight: bold;
+    font-size: .95rem;
+    min-width: 48px;
+    text-align: center;
+  }
+  .cards {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: var(--card-h);
+  }
+  .card {
+    width: var(--card-w);
+    height: var(--card-h);
+    border-radius: 8px;
+    background: #fff;
+    color: #111;
+    position: relative;
+    box-shadow: 0 3px 8px rgba(0,0,0,.45);
+    animation: deal .3s ease-out;
+  }
+  @keyframes deal {
+    from { transform: translateY(-40px) rotate(-8deg); opacity: 0; }
+    to   { transform: translateY(0) rotate(0); opacity: 1; }
+  }
+  .card.red { color: #c8102e; }
+  .card .corner {
+    position: absolute;
+    font-weight: bold;
+    line-height: 1.05;
+    text-align: center;
+    font-size: .95rem;
+  }
+  .card .corner.tl { top: 6px; left: 6px; }
+  .card .corner.br { bottom: 6px; right: 6px; transform: rotate(180deg); }
+  .card .suit-big {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+  }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #1d4ed8, #1d4ed8 6px, #1e40af 6px, #1e40af 12px);
+    border: 4px solid #fff;
+  }
+  #message {
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: bold;
+    min-height: 1.6em;
+    color: var(--gold);
+    text-shadow: 0 1px 4px rgba(0,0,0,.6);
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: bold;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 24px;
+    cursor: pointer;
+    background: var(--gold);
+    color: #222;
+    box-shadow: 0 3px 6px rgba(0,0,0,.4);
+    transition: transform .1s, filter .1s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+  button:disabled { opacity: .35; cursor: default; }
+  button.secondary { background: #e5e7eb; }
+  .bet-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .chip {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 4px dashed #fff;
+    font-weight: bold;
+    font-size: .9rem;
+    cursor: pointer;
+    color: #fff;
+    box-shadow: 0 3px 6px rgba(0,0,0,.4);
+    transition: transform .1s;
+  }
+  .chip:hover:not(:disabled) { transform: translateY(-3px); }
+  .chip:disabled { opacity: .35; cursor: default; }
+  .chip.c10 { background: #2563eb; }
+  .chip.c25 { background: #16a34a; }
+  .chip.c100 { background: #111; }
+  .chip.c500 { background: #9333ea; }
+  #bet-display {
+    font-size: 1.05rem;
+    background: rgba(0,0,0,.35);
+    padding: 8px 16px;
+    border-radius: 20px;
+  }
+  #bet-display span { color: var(--gold); font-weight: bold; }
+  .hidden { display: none !important; }
+
+  /* Instruction manual */
+  #manual {
+    width: 100%;
+    max-width: 760px;
+    margin-top: 24px;
+    background: rgba(0,0,0,.35);
+    border: 1px solid rgba(232,197,71,.4);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #manual summary {
+    cursor: pointer;
+    padding: 12px 18px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: var(--gold);
+    list-style: none;
+  }
+  #manual summary::before { content: "📖 "; }
+  #manual[open] summary { border-bottom: 1px solid rgba(232,197,71,.3); }
+  #manual .manual-body {
+    padding: 16px 20px;
+    font-size: .95rem;
+    line-height: 1.55;
+  }
+  #manual h2 {
+    font-size: 1rem;
+    color: var(--gold);
+    margin: 14px 0 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  #manual h2:first-child { margin-top: 0; }
+  #manual ul { padding-left: 22px; }
+  #manual li { margin-bottom: 4px; }
+  #manual table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+  }
+  #manual th, #manual td {
+    text-align: left;
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(255,255,255,.15);
+  }
+  #manual th { color: var(--gold); }
+  .topbar { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .topbar a.hub { color: var(--gold); text-decoration: none; font-size: .9rem; font-weight: bold; }
+  .mode-btns { display: flex; gap: 6px; }
+  .mode-btns button { padding: 6px 14px; font-size: .85rem; background: rgba(0,0,0,.35); color: #eee;
+    border: 1px solid rgba(232,197,71,.4); }
+  .mode-btns button.active { background: var(--gold); color: #222; border-color: var(--gold); }
+  .mp-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; max-width: 960px; }
+  .mp-seat { background: rgba(0,0,0,.32); border: 2px solid rgba(255,255,255,.15); border-radius: 12px;
+    padding: 10px 12px; min-width: 170px; max-width: 240px; flex: 1 1 170px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .mp-seat.you { border-color: rgba(232,197,71,.65); }
+  .mp-seat.turn { box-shadow: 0 0 16px rgba(232,197,71,.7); border-color: var(--gold); }
+  .mp-seat .seat-head { font-size: .85rem; font-weight: bold; color: var(--gold); text-align: center; }
+  .mp-seat .seat-meta { font-size: .78rem; color: #cbd5e1; }
+  .mp-seat .cards { --card-w: 56px; --card-h: 80px; gap: 6px; min-height: 80px; }
+  .mp-seat .card .corner { font-size: .72rem; }
+  .mp-seat .card .corner.tl { top: 4px; left: 4px; }
+  .mp-seat .card .corner.br { bottom: 4px; right: 4px; }
+  .mp-seat .card .suit-big { font-size: 1.5rem; }
+  .mp-seat .seat-res { font-size: .82rem; font-weight: bold; color: #fde68a; min-height: 1.1em; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="hub" href="card_hub.html">&larr; Hub</a>
+    <div class="mode-btns">
+      <button id="btn-mode-solo" class="active">Solo</button>
+      <button id="btn-mode-mp">Multiplayer (7P)</button>
+    </div>
+    <button id="btn-music" class="secondary" style="padding:6px 14px; font-size:.85rem;">🔇 Music: Off</button>
+  </div>
+  <h1>BLACKJACK</h1>
+  <div id="bank">Bank: <span id="bank-amount">$1000</span><span id="deck-info" class="hidden" style="margin-left:12px; color:#93c5fd;">Deck: 52</span></div>
+
+  <div class="table">
+    <div class="hand-area">
+      <div class="hand-label">Dealer <span class="score" id="dealer-score">–</span></div>
+      <div class="cards" id="dealer-cards"></div>
+    </div>
+
+    <div id="message">Place your bet to start</div>
+
+    <div class="hand-area" id="solo-player-area">
+      <div class="hand-label">You <span class="score" id="player-score">–</span></div>
+      <div class="cards" id="player-cards"></div>
+    </div>
+
+    <div class="mp-seats hidden" id="mp-seats"></div>
+
+    <div class="bet-row" id="bet-controls">
+      <button class="chip c10" data-chip="10">$10</button>
+      <button class="chip c25" data-chip="25">$25</button>
+      <button class="chip c100" data-chip="100">$100</button>
+      <button class="chip c500" data-chip="500">$500</button>
+      <div id="bet-display">Bet: <span id="bet-amount">$0</span></div>
+      <button class="secondary" id="btn-clear-bet">Clear</button>
+      <button id="btn-deal">Deal</button>
+      <button class="secondary hidden" id="btn-sit-out">Sit Out</button>
+      <button class="secondary hidden" id="btn-deal-now">Deal Now</button>
+    </div>
+
+    <div class="controls hidden" id="play-controls">
+      <button id="btn-hit">Hit</button>
+      <button id="btn-stand">Stand</button>
+      <button id="btn-double">Double</button>
+      <button id="btn-split">Split</button>
+    </div>
+
+    <div class="controls hidden" id="end-controls">
+      <button id="btn-new-round">New Round</button>
+    </div>
+  </div>
+
+  <details id="manual">
+    <summary>INSTRUCTION MANUAL</summary>
+    <div class="manual-body">
+      <h2>Goal</h2>
+      <p>Beat the dealer by getting a hand value closer to 21 than the dealer's, without going over 21. A hand over 21 is a <strong>bust</strong> and you lose your bet.</p>
+
+      <h2>How to Play</h2>
+      <ul>
+        <li><strong>Bet:</strong> Click chips ($10, $25, $100, $500) to build your bet, then press <strong>Deal</strong>. Use <strong>Clear</strong> to reset the bet.</li>
+        <li><strong>Hit:</strong> Draw another card. Repeat as many times as you like.</li>
+        <li><strong>Stand:</strong> Keep your current total and end your turn. The dealer then plays.</li>
+        <li><strong>Double:</strong> Double your bet, receive exactly one more card, then automatically stand. Only available on your first two cards.</li>
+        <li><strong>Split:</strong> If your first two cards have the same value (e.g. two 8s), split them into two separate hands, each played in turn. Requires enough bank to cover a second bet.</li>
+        <li><strong>New Round:</strong> After each round, press <strong>New Round</strong> to bet again.</li>
+      </ul>
+
+      <h2>Card Values</h2>
+      <table>
+        <tr><th>Card</th><th>Value</th></tr>
+        <tr><td>2–10</td><td>Face value</td></tr>
+        <tr><td>J, Q, K</td><td>10</td></tr>
+        <tr><td>Ace</td><td>11 or 1 (whichever helps — automatically counted as 1 if 11 would bust)</td></tr>
+      </table>
+
+      <h2>Dealer Rules</h2>
+      <ul>
+        <li>The dealer's second card is dealt face-down (the "hole card").</li>
+        <li>The dealer must <strong>hit until reaching 17 or higher</strong>, then stands automatically.</li>
+      </ul>
+
+      <h2>Payouts</h2>
+      <table>
+        <tr><th>Result</th><th>Payout</th></tr>
+        <tr><td>Win (dealer busts or you have the higher total)</td><td>Bet paid 1:1 (you get your bet back plus equal winnings)</td></tr>
+        <tr><td>Blackjack (Ace + 10-value card on the first two cards)</td><td>Bet paid 3:2</td></tr>
+        <tr><td>Push (tie)</td><td>Bet returned</td></tr>
+        <tr><td>Loss (bust or lower total)</td><td>Bet lost</td></tr>
+      </table>
+
+      <h2>Notes</h2>
+      <ul>
+        <li>You start with a $1,000 bank. If you run out of money, the bank resets to $1,000.</li>
+        <li>The deck is a standard 52-card deck, reshuffled automatically when it runs low.</li>
+        <li>Blackjack beats a non-blackjack 21; if both you and the dealer have blackjack, it's a push.</li>
+      </ul>
+    </div>
+  </details>
+
+<script>
+(() => {
+  const SUITS = ['♠', '♥', '♦', '♣'];
+  const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const BLACKJACK_PAY = 2.5; // 3:2
+
+  let deck = [];
+  let bank = 1000;
+  let bet = 0;
+  let playerHand = [];
+  let dealerHand = [];
+  let inRound = false;
+  let splitHands = null; // { hands: [[],[]], active: 0 }
+
+  const $ = id => document.getElementById(id);
+  const dealerCardsEl = $('dealer-cards'), playerCardsEl = $('player-cards');
+  const dealerScoreEl = $('dealer-score'), playerScoreEl = $('player-score');
+  const messageEl = $('message');
+  const betControls = $('bet-controls'), playControls = $('play-controls'), endControls = $('end-controls');
+
+  function buildDeck() {
+    deck = [];
+    for (const s of SUITS) for (const r of RANKS) deck.push({ rank: r, suit: s });
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+
+  function draw() {
+    if (deck.length < 15) buildDeck();
+    return deck.pop();
+  }
+
+  function cardValue(card) {
+    if (card.rank === 'A') return 11;
+    if (card.rank === 'K' || card.rank === 'Q' || card.rank === 'J' || card.rank === '10') return 10;
+    return parseInt(card.rank, 10);
+  }
+
+  function handValue(hand) {
+    let total = hand.reduce((s, c) => s + cardValue(c), 0);
+    let aces = hand.filter(c => c.rank === 'A').length;
+    while (total > 21 && aces > 0) { total -= 10; aces--; }
+    return total;
+  }
+
+  function isBlackjack(hand) {
+    return hand.length === 2 && handValue(hand) === 21;
+  }
+
+  function isRed(card) { return card.suit === '♥' || card.suit === '♦'; }
+
+  function renderCard(card, faceDown) {
+    const el = document.createElement('div');
+    if (faceDown) { el.className = 'card back'; return el; }
+    el.className = 'card' + (isRed(card) ? ' red' : '');
+    el.innerHTML =
+      `<div class="corner tl">${card.rank}<br>${card.suit}</div>` +
+      `<div class="suit-big">${card.suit}</div>` +
+      `<div class="corner br">${card.rank}<br>${card.suit}</div>`;
+    return el;
+  }
+
+  function renderHands(hideDealerHole) {
+    dealerCardsEl.innerHTML = '';
+    dealerHand.forEach((c, i) => dealerCardsEl.appendChild(renderCard(c, hideDealerHole && i === 1)));
+    playerCardsEl.innerHTML = '';
+    playerHand.forEach(c => playerCardsEl.appendChild(renderCard(c, false)));
+
+    dealerScoreEl.textContent = hideDealerHole
+      ? cardValue(dealerHand[0])
+      : handValue(dealerHand);
+    playerScoreEl.textContent = handValue(playerHand);
+  }
+
+  function updateBank() { $('bank-amount').textContent = '$' + bank; }
+  function updateBet() { $('bet-amount').textContent = '$' + bet; }
+
+  function setMode(mode) {
+    betControls.classList.toggle('hidden', mode !== 'bet');
+    playControls.classList.toggle('hidden', mode !== 'play');
+    endControls.classList.toggle('hidden', mode !== 'end');
+    const chipsDisabled = mode !== 'bet';
+    document.querySelectorAll('.chip').forEach(c => c.disabled = chipsDisabled);
+    $('btn-clear-bet').disabled = chipsDisabled;
+    $('btn-deal').disabled = chipsDisabled || bet === 0 || bet > bank;
+  }
+
+  // Show the Hit/Stand/Double/Split controls during an active round
+  function showPlayControls() {
+    betControls.classList.add('hidden');
+    endControls.classList.add('hidden');
+    playControls.classList.remove('hidden');
+  }
+
+  function setMessage(t) { messageEl.textContent = t; }
+
+  function placeBet(amount) {
+    if (bet + amount > bank) return;
+    bet += amount;
+    updateBet();
+    setMode('bet');
+  }
+
+  function startRound() {
+    if (bet === 0 || bet > bank) return;
+    bank -= bet;
+    updateBank();
+    if (deck.length < 15) buildDeck();
+    playerHand = [draw(), draw()];
+    dealerHand = [draw(), draw()];
+    splitHands = null;
+    inRound = true;
+    setMessage('');
+    showPlayControls();
+    renderHands(true);
+    updatePlayButtons();
+
+    if (isBlackjack(playerHand)) {
+      renderHands(false);
+      if (isBlackjack(dealerHand)) {
+        bank += bet; // push
+        setMessage('Both blackjack — push!');
+      } else {
+        bank += Math.floor(bet * BLACKJACK_PAY) + bet;
+        setMessage('Blackjack! You win $' + (Math.floor(bet * BLACKJACK_PAY) - bet) + '!');
+        playCheerSound();
+      }
+      endRound();
+    } else if (isBlackjack(dealerHand)) {
+      renderHands(false);
+      setMessage('Dealer has blackjack. You lose.');
+      playBooSound();
+      endRound();
+    }
+  }
+
+  function updatePlayButtons() {
+    const total = handValue(playerHand);
+    const canDouble = playerHand.length === 2 && bank >= bet;
+    const canSplit = playerHand.length === 2 &&
+      cardValue(playerHand[0]) === cardValue(playerHand[1]) && bank >= bet;
+    $('btn-double').disabled = !canDouble;
+    $('btn-split').disabled = !canSplit;
+    $('btn-hit').disabled = total >= 21;
+  }
+
+  function hit() {
+    if (!inRound) return;
+    playerHand.push(draw());
+    renderHands(true);
+    const total = handValue(playerHand);
+    if (total > 21) {
+      setMessage('Bust! You lose.');
+      playBooSound();
+      endRound();
+    } else if (total === 21) {
+      stand();
+    } else {
+      updatePlayButtons();
+    }
+  }
+
+  function doubleDown() {
+    if (!inRound || playerHand.length !== 2 || bank < bet) return;
+    bank -= bet;
+    bet *= 2;
+    updateBank();
+    playerHand.push(draw());
+    renderHands(true);
+    if (handValue(playerHand) > 21) {
+      setMessage('Bust! You lose.');
+      playBooSound();
+      endRound();
+    } else {
+      stand();
+    }
+  }
+
+  function split() {
+    if (!inRound || playerHand.length !== 2 || bank < bet) return;
+    if (cardValue(playerHand[0]) !== cardValue(playerHand[1])) return;
+    bank -= bet;
+    updateBank();
+    const moved = playerHand.pop();
+    playerHand.push(draw());
+    const hand2 = [moved, draw()];
+    splitHands = { hands: [playerHand, hand2], active: 0 };
+    renderHands(true);
+    updatePlayButtons();
+    setMessage('Split! Playing hand 1 of 2.');
+  }
+
+  function stand() {
+    if (!inRound) return;
+    if (splitHands) {
+      if (splitHands.active === 0) {
+        splitHands.active = 1;
+        playerHand = splitHands.hands[1];
+        renderHands(true);
+        updatePlayButtons();
+        setMessage('Playing hand 2 of 2.');
+        return;
+      }
+      splitHands = null;
+      dealerPlay();
+      return;
+    }
+    dealerPlay();
+  }
+
+  function dealerPlay() {
+    renderHands(false);
+    const step = () => {
+      if (handValue(dealerHand) < 17) {
+        dealerHand.push(draw());
+        renderHands(false);
+        setTimeout(step, 600);
+      } else {
+        settle();
+      }
+    };
+    setTimeout(step, 600);
+  }
+
+  function settle() {
+    const pv = handValue(playerHand);
+    const dv = handValue(dealerHand);
+    let result;
+    if (dv > 21) result = 'Dealer busts — you win!';
+    else if (pv > dv) result = 'You win!';
+    else if (pv < dv) result = 'Dealer wins.';
+    else result = 'Push.';
+
+    if (dv > 21 || pv > dv) {
+      bank += bet * 2;
+      playCheerSound();
+    } else if (pv === dv) {
+      bank += bet;
+    } else {
+      playBooSound();
+    }
+    setMessage(result);
+    endRound();
+  }
+
+  function endRound() {
+    inRound = false;
+    updateBank();
+    setMode('end');
+    if (bank === 0) {
+      setMessage(messageEl.textContent + ' Out of money — bank reset to $1000.');
+      bank = 1000;
+      updateBank();
+    }
+  }
+
+  function newRound() {
+    bet = 0;
+    playerHand = [];
+    dealerHand = [];
+    splitHands = null;
+    updateBet();
+    dealerCardsEl.innerHTML = '';
+    playerCardsEl.innerHTML = '';
+    dealerScoreEl.textContent = '–';
+    playerScoreEl.textContent = '–';
+    setMessage('Place your bet');
+    setMode('bet');
+  }
+
+  document.querySelectorAll('.chip').forEach(chip =>
+    chip.addEventListener('click', () => {
+      const amt = parseInt(chip.dataset.chip, 10);
+      if (mpMode) sendMP('bet', { amount: amt });
+      else placeBet(amt);
+    }));
+  $('btn-clear-bet').addEventListener('click', () => {
+    if (mpMode) sendMP('clear_bet');
+    else { bet = 0; updateBet(); setMode('bet'); }
+  });
+  $('btn-deal').addEventListener('click', () => mpMode ? sendMP('ready') : startRound());
+  $('btn-sit-out').addEventListener('click', () => sendMP('sit_out'));
+  $('btn-deal-now').addEventListener('click', () => sendMP('deal_now'));
+  $('btn-hit').addEventListener('click', () => mpMode ? sendMP('hit') : hit());
+  $('btn-stand').addEventListener('click', () => mpMode ? sendMP('stand') : stand());
+  $('btn-double').addEventListener('click', () => mpMode ? sendMP('double') : doubleDown());
+  $('btn-split').addEventListener('click', () => mpMode ? sendMP('split') : split());
+  $('btn-new-round').addEventListener('click', () => mpMode ? sendMP('new_round') : newRound());
+
+  // ---- Multiplayer (up to 7 players, same 52-card deck) ----
+  let mpMode = false, mpState = null, mpEs = null;
+  const mpParams = new URLSearchParams(location.search);
+  const mpRoom = (mpParams.get('room') || 'HOME').trim().toUpperCase().slice(0, 12) || 'HOME';
+  let mpToken = sessionStorage.getItem('pdk_bj_token');
+  if (!mpToken) {
+    mpToken = 'bj_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    sessionStorage.setItem('pdk_bj_token', mpToken);
+  }
+  const mpName = localStorage.getItem('pdk_player_name') || `Player ${Math.floor(10 + Math.random() * 89)}`;
+
+  function sendMP(action, extra = {}) {
+    return fetch('/api/blackjack/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: mpToken, room: mpRoom, name: mpName, ...extra })
+    }).then(r => r.json()).then(j => {
+      if (j && j.ok === false && j.error) setMessage(j.error);
+      return j;
+    }).catch(() => null);
+  }
+
+  function applyMPState(s) {
+    mpState = s;
+    $('deck-info').textContent = `Deck: ${s.deckLeft}`;
+    dealerCardsEl.innerHTML = '';
+    (s.dealer?.cards || []).forEach(c => dealerCardsEl.appendChild(renderCard(c, !!c.hidden)));
+    dealerScoreEl.textContent = s.dealer?.score !== null && s.dealer?.score !== undefined ? s.dealer.score : '–';
+    setMessage(s.msg || '');
+
+    const seatsEl = $('mp-seats');
+    seatsEl.innerHTML = '';
+    let me = null;
+    (s.players || []).forEach(p => {
+      if (p.isYou) me = p;
+      const box = document.createElement('div');
+      box.className = 'mp-seat' + (p.isYou ? ' you' : '') + (p.isTurn ? ' turn' : '');
+      const head = document.createElement('div');
+      head.className = 'seat-head';
+      head.textContent = p.isYou ? `${p.name} (you)` : p.name;
+      const meta = document.createElement('div');
+      meta.className = 'seat-meta';
+      meta.textContent = `$${p.bank} • Bet $${p.bet}` + (s.phase === 'betting' && p.ready ? ' ✓' : '');
+      box.append(head, meta);
+
+      (p.hands || []).forEach((h, hi) => {
+        const cards = document.createElement('div');
+        cards.className = 'cards';
+        h.cards.forEach(c => cards.appendChild(renderCard(c, false)));
+        const sc = document.createElement('div');
+        sc.className = 'score';
+        sc.textContent = (p.hands.length > 1 ? `H${hi + 1}: ` : '') + h.score;
+        const res = document.createElement('div');
+        res.className = 'seat-res';
+        res.textContent = h.result || (p.isTurn && p.activeHand === hi ? 'Your turn' : '');
+        box.append(cards, sc, res);
+      });
+      seatsEl.appendChild(box);
+    });
+
+    if (me) {
+      $('bank-amount').textContent = '$' + me.bank;
+      $('bet-amount').textContent = '$' + me.bet;
+    } else {
+      $('bank-amount').textContent = 'Spectating';
+      $('bet-amount').textContent = '$0';
+    }
+
+    if (s.phase === 'betting') {
+      setMode('bet');
+      const locked = !me || me.ready;
+      document.querySelectorAll('.chip').forEach(c => c.disabled = locked || parseInt(c.dataset.chip, 10) + me.bet > me.bank);
+      $('btn-clear-bet').disabled = locked;
+      $('btn-deal').disabled = locked || me.bet <= 0;
+      $('btn-sit-out').classList.remove('hidden');
+      $('btn-sit-out').disabled = locked;
+      $('btn-deal-now').classList.remove('hidden');
+      $('btn-deal-now').disabled = !me || !(s.players || []).some(p => p.bet > 0);
+    } else if (s.phase === 'playing') {
+      showPlayControls();
+      const myTurn = !!(me && me.isTurn);
+      const h = myTurn ? me.hands[me.activeHand] : null;
+      $('btn-hit').disabled = !myTurn || !h || h.score >= 21;
+      $('btn-stand').disabled = !myTurn;
+      $('btn-double').disabled = !myTurn || !h || h.cards.length !== 2 || me.bank < h.bet;
+      const canSplit = myTurn && me.hands.length === 1 && h && h.cards.length === 2
+        && cardValue(h.cards[0]) === cardValue(h.cards[1]) && me.bank >= h.bet;
+      $('btn-split').disabled = !canSplit;
+    } else {
+      setMode('end');
+      $('btn-new-round').disabled = !me;
+    }
+  }
+
+  async function setAppMode(isMP) {
+    if (mpMode === isMP) return;
+    mpMode = isMP;
+    $('btn-mode-solo').classList.toggle('active', !isMP);
+    $('btn-mode-mp').classList.toggle('active', isMP);
+    $('solo-player-area').classList.toggle('hidden', isMP);
+    $('mp-seats').classList.toggle('hidden', !isMP);
+    $('deck-info').classList.toggle('hidden', !isMP);
+    $('btn-sit-out').classList.toggle('hidden', !isMP);
+    $('btn-deal-now').classList.toggle('hidden', !isMP);
+    if (isMP) {
+      await sendMP('join');
+      if (mpEs) mpEs.close();
+      mpEs = new EventSource(`/api/blackjack/events?token=${encodeURIComponent(mpToken)}&room=${encodeURIComponent(mpRoom)}`);
+      mpEs.onmessage = ev => { try { applyMPState(JSON.parse(ev.data)); } catch (_) {} };
+    } else {
+      if (mpEs) { mpEs.close(); mpEs = null; }
+      await sendMP('leave');
+      mpState = null;
+      updateBank();
+      newRound();
+    }
+  }
+
+  $('btn-mode-solo').addEventListener('click', () => setAppMode(false));
+  $('btn-mode-mp').addEventListener('click', () => setAppMode(true));
+
+  buildDeck();
+  updateBank();
+  setMode('bet');
+
+  // ---- Background music: "Canon in D" (Pachelbel) via Web Audio ----
+  // Authentic unison canon over the 8-chord ground bass (D - A - Bm - F#m - G - D - G - A).
+  // Time unit = 1 sixteenth note; 1 chord = 4 units (1 half-note beat); 1 cycle = 32 units (2 bars).
+  // Pitch unit = semitones from C4 (C4 = 0, D4 = 2, F#4 = 6, A4 = 9, D5 = 14, F#5 = 18).
+  const CYCLE_UNITS = 32;
+  const CHORD_UNITS = 4;
+  const UNIT_SEC = 0.24; // ~62.5 BPM quarter-note pulse, relaxed baroque tempo
+
+  // Violin lead line across 6 ground-bass cycles (192 units), designed so Violin 2 (-1 cycle)
+  // and Violin 3 (-2 cycles) form Pachelbel's true 3-voice canon in D major.
+  const CANON_VOICE = [
+    // Cycle 1: Classic opening (F#5 - E5 - D5 - C#5 - B4 - A4 - B4 - C#5)
+    [0,4,18],[4,4,16],[8,4,14],[12,4,13],[16,4,11],[20,4,9],[24,4,11],[28,4,13],
+    // Cycle 2: Second canonical phrase (D5 - C#5 - B4 - A4 - G4 - F#4 - G4 - E4)
+    [32,4,14],[36,4,13],[40,4,11],[44,4,9],[48,4,7],[52,4,6],[56,4,7],[60,4,4],
+    // Cycle 3: Third canonical phrase — quarter-note counterpoint
+    [64,2,2],[66,2,6],[68,2,9],[70,2,7],[72,2,6],[74,2,2],[76,2,6],[78,2,4],
+    [80,2,2],[82,2,-1],[84,2,2],[86,2,9],[88,2,7],[90,2,11],[92,2,9],[94,2,7],
+    // Cycle 4: Fourth phrase — lyrical arches
+    [96,4,6],[100,2,13],[102,2,16],[104,4,18],[108,4,9],
+    [112,2,11],[114,2,7],[116,2,9],[118,2,6],[120,4,7],[124,2,16],[126,2,13],
+    // Cycle 5: Flowing sixteenth-note baroque variation
+    [128,1,14],[129,1,13],[130,1,14],[131,1,2],[132,1,1],[133,1,9],[134,1,4],[135,1,6],
+    [136,1,2],[137,1,14],[138,1,13],[139,1,11],[140,1,13],[141,1,6],[142,1,9],[143,1,11],
+    [144,1,7],[145,1,6],[146,1,4],[147,1,7],[148,1,6],[149,1,4],[150,1,2],[151,1,13],
+    [152,1,11],[153,1,9],[154,1,7],[155,1,6],[156,1,4],[157,1,7],[158,1,6],[159,1,4],
+    // Cycle 6: Gentle descending resolution preparing the seamless loop back to F#5
+    [160,2,6],[162,2,14],[164,2,13],[166,2,9],[168,2,11],[170,2,6],[172,2,9],[174,2,13],
+    [176,2,11],[178,2,14],[180,2,9],[182,2,14],[184,2,11],[186,2,16],[188,4,13]
+  ];
+  const LOOP_UNITS = CYCLE_UNITS * 6; // 192 units
+
+  // Ground bass (D3 A2 B2 F#2 G2 D3 G2 A2) and warm D-major triads
+  const BASS_NOTES = [-10, -15, -13, -18, -17, -10, -17, -15];
+  const CHORD_TONES = [
+    [2, 6, 9],    // D major (D4 F#4 A4)
+    [1, 4, 9],    // A major (C#4 E4 A4)
+    [-1, 2, 6],   // B minor (B3 D4 F#4)
+    [-3, 1, 6],   // F# minor (A3 C#4 F#4)
+    [-5, -1, 2],  // G major (G3 B3 D4)
+    [-3, 2, 6],   // D major (A3 D4 F#4)
+    [-5, -1, 2],  // G major (G3 B3 D4)
+    [1, 4, 9]     // A major (C#4 E4 A4)
+  ];
+
+  let audioCtx = null, masterGain = null, warmthFilter = null;
+  let musicOn = false, musicTimer = null, scheduleCursor = 0, musicStartTime = 0;
+
+  // Semitones from C4 (MIDI 60; A4 = +9 = 440 Hz)
+  const c4Semi = n => 440 * Math.pow(2, (n - 9) / 12);
+
+  function ensureAudioGraph() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (!warmthFilter) {
+      warmthFilter = audioCtx.createBiquadFilter();
+      warmthFilter.type = 'lowpass';
+      warmthFilter.frequency.value = 2200;
+      warmthFilter.Q.value = 0.6;
+      warmthFilter.connect(audioCtx.destination);
+    }
+    if (!masterGain) {
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.4;
+      masterGain.connect(warmthFilter);
+    }
+  }
+
+  // ---- Button click sound effects (independent of background music toggle) ----
+  function playClickSound(isChip = false) {
+    ensureAudioGraph();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    if (isChip) {
+      // Ceramic casino chip clink: two short high-Q resonant pings
+      [1850, 2780].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.012);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + i * 0.012 + 0.055);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.012);
+        gain.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.11, now + i * 0.012 + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.012 + 0.06);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i * 0.012);
+        osc.stop(now + i * 0.012 + 0.07);
+      });
+    } else {
+      // Crisp tactile UI button click: pitch-drop transient + subtle woody body
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.045);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+  }
+
+  // Use capture phase so buttons that disable/hide themselves on click still play their click sound.
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    playClickSound(btn.classList.contains('chip'));
+  }, true);
+
+  // Shared white-noise buffer helper for crowd cheer / applause / boo breathiness
+  let noiseBuf = null;
+  function getNoiseBuffer() {
+    if (noiseBuf && noiseBuf.sampleRate === audioCtx.sampleRate) return noiseBuf;
+    const len = Math.floor(audioCtx.sampleRate * 2.0);
+    noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+
+  // ---- Win sound (~3s): two-part victory fanfare + multi-wave crowd cheer + clapping applause ----
+  function playCheerSound() {
+    ensureAudioGraph();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    // 1. Two-phrase upbeat D-major victory fanfare & ringing chord (~2.2s)
+    const fanfare = [
+      { n: 14, t: 0.00, d: 0.14, g: 0.13 },
+      { n: 18, t: 0.11, d: 0.14, g: 0.14 },
+      { n: 21, t: 0.22, d: 0.16, g: 0.15 },
+      { n: 26, t: 0.35, d: 0.30, g: 0.17 },
+      { n: 21, t: 0.68, d: 0.16, g: 0.14 },
+      { n: 26, t: 0.86, d: 1.35, g: 0.18 },
+      { n: 21, t: 0.86, d: 1.30, g: 0.11 },
+      { n: 18, t: 0.86, d: 1.25, g: 0.10 },
+      { n: 30, t: 0.90, d: 1.20, g: 0.07 }
+    ];
+    for (const f of fanfare) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c4Semi(f.n), now + f.t);
+      gain.gain.setValueAtTime(0.0001, now + f.t);
+      gain.gain.linearRampToValueAtTime(f.g, now + f.t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + f.t + f.d);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now + f.t);
+      osc.stop(now + f.t + f.d + 0.04);
+    }
+
+    // 2. Multi-wave crowd cheer ("Woooo!") voices across ~2.8s
+    const cheerVoices = [
+      { freq: 410, st: 0.08, dur: 1.55, form: 1150 },
+      { freq: 520, st: 0.14, dur: 1.65, form: 1380 },
+      { freq: 650, st: 0.22, dur: 1.60, form: 1620 },
+      { freq: 465, st: 0.85, dur: 1.85, form: 1260 },
+      { freq: 595, st: 0.98, dur: 1.85, form: 1520 }
+    ];
+    cheerVoices.forEach(v => {
+      const osc = audioCtx.createOscillator();
+      const bp = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      const st = now + v.st;
+      osc.frequency.setValueAtTime(v.freq * 0.85, st);
+      osc.frequency.exponentialRampToValueAtTime(v.freq * 1.30, st + v.dur * 0.32);
+      osc.frequency.exponentialRampToValueAtTime(v.freq * 1.10, st + v.dur);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(v.form, st);
+      bp.Q.value = 3.4;
+      gain.gain.setValueAtTime(0.0001, st);
+      gain.gain.linearRampToValueAtTime(0.052, st + 0.20);
+      gain.gain.setValueAtTime(0.045, st + v.dur * 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.0001, st + v.dur);
+      osc.connect(bp).connect(gain).connect(audioCtx.destination);
+      osc.start(st);
+      osc.stop(st + v.dur + 0.05);
+    });
+
+    // 3. Sustained crowd roar shimmer (~3.0s)
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = getNoiseBuffer();
+    noise.loop = true;
+    const nFilter = audioCtx.createBiquadFilter();
+    nFilter.type = 'bandpass';
+    nFilter.frequency.setValueAtTime(1550, now + 0.06);
+    nFilter.Q.value = 0.85;
+    const nGain = audioCtx.createGain();
+    nGain.gain.setValueAtTime(0.0001, now + 0.06);
+    nGain.gain.linearRampToValueAtTime(0.11, now + 0.28);
+    nGain.gain.setValueAtTime(0.10, now + 1.85);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.95);
+    noise.connect(nFilter).connect(nGain).connect(audioCtx.destination);
+    noise.start(now + 0.06);
+    noise.stop(now + 3.0);
+
+    // 4. Individual staggered hand-claps for realistic applause texture
+    const clapTimes = [0.16, 0.27, 0.39, 0.50, 0.64, 0.77, 0.93, 1.08, 1.24, 1.41, 1.59, 1.78, 1.98, 2.20, 2.44];
+    clapTimes.forEach((ct, idx) => {
+      const clap = audioCtx.createBufferSource();
+      clap.buffer = getNoiseBuffer();
+      const cf = audioCtx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.value = 1250 + (idx % 4) * 260;
+      cf.Q.value = 2.2;
+      const cg = audioCtx.createGain();
+      const st = now + ct;
+      const peak = idx < 11 ? 0.13 : 0.08;
+      cg.gain.setValueAtTime(0.0001, st);
+      cg.gain.linearRampToValueAtTime(peak, st + 0.004);
+      cg.gain.exponentialRampToValueAtTime(0.0001, st + 0.055);
+      clap.connect(cf).connect(cg).connect(audioCtx.destination);
+      clap.start(st, (idx * 0.11) % 1.5);
+      clap.stop(st + 0.065);
+    });
+  }
+
+  // Cached glottal vocal-fold PeriodicWave (Rosenberg-like harmonic roll-off for realistic human voice)
+  let glottalWave = null;
+  function getGlottalWave() {
+    if (glottalWave) return glottalWave;
+    const harmonics = 36;
+    const real = new Float32Array(harmonics + 1);
+    const imag = new Float32Array(harmonics + 1);
+    for (let k = 1; k <= harmonics; k++) {
+      // ~ -11 dB/octave glottal spectral tilt with asymmetrical phase for fleshy vocal-cord buzz
+      const amp = Math.pow(k, -1.42) * Math.exp(-k * 0.028);
+      const phase = (k * 0.35) % (2 * Math.PI);
+      real[k] = amp * Math.cos(phase);
+      imag[k] = amp * Math.sin(phase);
+    }
+    glottalWave = audioCtx.createPeriodicWave(real, imag);
+    return glottalWave;
+  }
+
+  // ---- Lose sound: realistic human crowd vocal "Booooo!" (formant & glottal synthesis) ----
+  function playBooSound() {
+    ensureAudioGraph();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const wave = getGlottalWave();
+    const nBuf = getNoiseBuffer();
+
+    const masterBoo = audioCtx.createGain();
+    masterBoo.gain.value = 0.85;
+    masterBoo.connect(audioCtx.destination);
+
+    // Distinct non-harmonic human speaking pitches (male baritone/tenor + female alto voices)
+    const speakers = [
+      { f0: 98,  tract: 0.94, delay: 0.00, dur: 1.45, panGain: 0.20 },
+      { f0: 113, tract: 0.98, delay: 0.04, dur: 1.60, panGain: 0.22 },
+      { f0: 127, tract: 1.00, delay: 0.09, dur: 1.50, panGain: 0.21 },
+      { f0: 139, tract: 1.03, delay: 0.14, dur: 1.65, panGain: 0.19 },
+      { f0: 154, tract: 1.06, delay: 0.06, dur: 1.38, panGain: 0.18 },
+      { f0: 173, tract: 1.10, delay: 0.19, dur: 1.55, panGain: 0.16 },
+      { f0: 197, tract: 1.15, delay: 0.12, dur: 1.48, panGain: 0.15 },
+      { f0: 221, tract: 1.19, delay: 0.25, dur: 1.52, panGain: 0.13 }
+    ];
+
+    speakers.forEach((sp, idx) => {
+      const jitter = 1 + (Math.random() - 0.5) * 0.05;
+      const f0 = sp.f0 * jitter;
+      const st = now + sp.delay + Math.random() * 0.035;
+      const dur = sp.dur + (Math.random() - 0.5) * 0.16;
+      const end = st + dur;
+
+      // Glottal vocal-cord oscillator with human pitch scoop ("B-oo") and disappointed droop
+      const voice = audioCtx.createOscillator();
+      voice.setPeriodicWave(wave);
+      voice.frequency.setValueAtTime(f0 * 0.91, st);
+      voice.frequency.exponentialRampToValueAtTime(f0 * 1.04, st + 0.085);
+      voice.frequency.linearRampToValueAtTime(f0 * 0.97, st + dur * 0.45);
+      voice.frequency.exponentialRampToValueAtTime(f0 * 0.80, end);
+
+      // Natural human vocal tremor / vibrato LFO (unique rate per person)
+      const vib = audioCtx.createOscillator();
+      const vibGain = audioCtx.createGain();
+      vib.type = 'sine';
+      vib.frequency.value = 4.3 + (idx % 5) * 0.47 + Math.random() * 0.35;
+      vibGain.gain.setValueAtTime(0.6, st);
+      vibGain.gain.linearRampToValueAtTime(f0 * 0.024, st + 0.25);
+      vib.connect(vibGain).connect(voice.frequency);
+
+      // Aspirated throat breathiness mixed into the vocal source
+      const breath = audioCtx.createBufferSource();
+      breath.buffer = nBuf;
+      breath.loop = true;
+      const breathHp = audioCtx.createBiquadFilter();
+      breathHp.type = 'bandpass';
+      breathHp.frequency.value = 900 * sp.tract;
+      breathHp.Q.value = 0.8;
+      const breathGain = audioCtx.createGain();
+      breathGain.gain.value = 0.16;
+      breath.connect(breathHp).connect(breathGain);
+
+      const srcMix = audioCtx.createGain();
+      srcMix.gain.value = 1.0;
+      voice.connect(srcMix);
+      breathGain.connect(srcMix);
+
+      // Articulatory formant transitions: closed lips "/b/" -> open "bo-" -> rounded "-oooo" (/u:/)
+      const f1 = audioCtx.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.Q.value = 5.2;
+      f1.frequency.setValueAtTime(175 * sp.tract, st);
+      f1.frequency.exponentialRampToValueAtTime(385 * sp.tract, st + 0.055);
+      f1.frequency.exponentialRampToValueAtTime(315 * sp.tract, st + 0.22);
+      f1.frequency.linearRampToValueAtTime(295 * sp.tract, end);
+
+      const f2 = audioCtx.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.Q.value = 6.0;
+      f2.frequency.setValueAtTime(510 * sp.tract, st);
+      f2.frequency.exponentialRampToValueAtTime(940 * sp.tract, st + 0.055);
+      f2.frequency.exponentialRampToValueAtTime(710 * sp.tract, st + 0.26);
+      f2.frequency.linearRampToValueAtTime(640 * sp.tract, end);
+
+      const f3 = audioCtx.createBiquadFilter();
+      f3.type = 'bandpass';
+      f3.Q.value = 7.5;
+      f3.frequency.setValueAtTime(2380 * sp.tract, st);
+
+      const f1Gain = audioCtx.createGain(); f1Gain.gain.value = 1.0;
+      const f2Gain = audioCtx.createGain(); f2Gain.gain.value = 0.62;
+      const f3Gain = audioCtx.createGain(); f3Gain.gain.value = 0.16;
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.0001, st);
+      // Soft "/b/" voice-bar pre-voicing then sudden lip release into vowel
+      env.gain.linearRampToValueAtTime(sp.panGain * 0.28, st + 0.022);
+      env.gain.linearRampToValueAtTime(sp.panGain, st + 0.065);
+      env.gain.setValueAtTime(sp.panGain * 0.88, st + dur * 0.58);
+      env.gain.exponentialRampToValueAtTime(0.0001, end);
+
+      srcMix.connect(f1).connect(f1Gain).connect(env);
+      srcMix.connect(f2).connect(f2Gain).connect(env);
+      srcMix.connect(f3).connect(f3Gain).connect(env);
+      env.connect(masterBoo);
+
+      // Subtle "/b/" lip-release pop on the leading voices
+      if (idx < 4) {
+        const pop = audioCtx.createBufferSource();
+        pop.buffer = nBuf;
+        const popLp = audioCtx.createBiquadFilter();
+        popLp.type = 'lowpass';
+        popLp.frequency.value = 340;
+        const popGain = audioCtx.createGain();
+        popGain.gain.setValueAtTime(0.0001, st + 0.018);
+        popGain.gain.linearRampToValueAtTime(0.14, st + 0.024);
+        popGain.gain.exponentialRampToValueAtTime(0.0001, st + 0.052);
+        pop.connect(popLp).connect(popGain).connect(masterBoo);
+        pop.start(st + 0.018, (idx * 0.23) % 1.2);
+        pop.stop(st + 0.06);
+      }
+
+      voice.start(st);
+      vib.start(st);
+      breath.start(st, (idx * 0.19) % 1.4);
+      voice.stop(end + 0.04);
+      vib.stop(end + 0.04);
+      breath.stop(end + 0.04);
+    });
+  }
+
+  function playNote(freq, start, dur, gainVal, type, attack = 0.03) {
+    if (!masterGain) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    const atkEnd = Math.min(start + attack, start + dur * 0.4);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainVal, atkEnd);
+    gain.gain.setValueAtTime(gainVal * 0.85, atkEnd + (dur - (atkEnd - start)) * 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain).connect(masterGain);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+  }
+
+  function scheduleRange(fromTime, toTime) {
+    const firstLoop = Math.max(0, Math.floor((fromTime - musicStartTime) / (LOOP_UNITS * UNIT_SEC)) - 1);
+    const lastLoop = Math.floor((toTime - musicStartTime) / (LOOP_UNITS * UNIT_SEC)) + 1;
+
+    for (let loop = firstLoop; loop <= lastLoop; loop++) {
+      const loopOffsetUnits = loop * LOOP_UNITS;
+
+      // 3-voice canon: Violin 1 leads; Violin 2 enters 1 cycle (2 bars) later; Violin 3 enters 2 cycles later.
+      const voices = [
+        { delayCycles: 0, gain: 0.11, type: 'triangle', oct: 0 },
+        { delayCycles: 1, gain: 0.075, type: 'triangle', oct: 0 },
+        { delayCycles: 2, gain: 0.055, type: 'sine', oct: 0 }
+      ];
+
+      for (const v of voices) {
+        if (loop === 0 && v.delayCycles > 0) {
+          // On the very first pass, let Violin 2 and 3 enter naturally after the ground bass intro.
+        }
+        for (const [s, d, n] of CANON_VOICE) {
+          const totalUnits = loopOffsetUnits + CYCLE_UNITS + v.delayCycles * CYCLE_UNITS + s;
+          const noteTime = musicStartTime + totalUnits * UNIT_SEC;
+          if (noteTime >= fromTime && noteTime < toTime) {
+            playNote(c4Semi(n + v.oct), noteTime, d * UNIT_SEC * 0.94, v.gain, v.type, 0.025);
+          }
+        }
+      }
+    }
+
+    // Ground bass + soft organ/string chord pad continuously every CHORD_UNITS (including 1-cycle intro)
+    const firstChordIdx = Math.max(0, Math.floor((fromTime - musicStartTime) / (CHORD_UNITS * UNIT_SEC)));
+    const lastChordIdx = Math.floor((toTime - musicStartTime) / (CHORD_UNITS * UNIT_SEC)) + 1;
+    for (let idx = firstChordIdx; idx <= lastChordIdx; idx++) {
+      const chordTime = musicStartTime + idx * CHORD_UNITS * UNIT_SEC;
+      if (chordTime >= fromTime && chordTime < toTime) {
+        const c = idx % 8;
+        const chordDur = CHORD_UNITS * UNIT_SEC * 0.96;
+        playNote(c4Semi(BASS_NOTES[c]), chordTime, chordDur, 0.15, 'triangle', 0.03);
+        CHORD_TONES[c].forEach(n =>
+          playNote(c4Semi(n), chordTime, chordDur, 0.038, 'sine', 0.06)
+        );
+      }
+    }
+  }
+
+  function scheduleAhead() {
+    if (!musicOn || !audioCtx) return;
+    const horizon = audioCtx.currentTime + 0.4;
+    if (horizon > scheduleCursor) {
+      scheduleRange(scheduleCursor, horizon);
+      scheduleCursor = horizon;
+    }
+  }
+
+  function startMusic() {
+    ensureAudioGraph();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    // Fresh master gain node so restarting never overlaps previously scheduled notes
+    if (masterGain) {
+      try { masterGain.disconnect(); } catch (_) {}
+    }
+    masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.08);
+    masterGain.connect(warmthFilter);
+
+    musicStartTime = audioCtx.currentTime + 0.06;
+    scheduleCursor = musicStartTime;
+    musicOn = true;
+    scheduleAhead();
+    clearInterval(musicTimer);
+    musicTimer = setInterval(scheduleAhead, 120);
+    $('btn-music').textContent = '🔊 Music: On';
+  }
+
+  function stopMusic() {
+    clearInterval(musicTimer);
+    musicTimer = null;
+    musicOn = false;
+    if (audioCtx && masterGain) {
+      const oldGain = masterGain;
+      masterGain = null;
+      const now = audioCtx.currentTime;
+      oldGain.gain.cancelScheduledValues(now);
+      oldGain.gain.setValueAtTime(Math.max(oldGain.gain.value, 0.0001), now);
+      oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      setTimeout(() => { try { oldGain.disconnect(); } catch (_) {} }, 120);
+    }
+    $('btn-music').textContent = '🔇 Music: Off';
+  }
+
+  $('btn-music').addEventListener('click', () => musicOn ? stopMusic() : startMusic());
+})();
+</script>
+</body>
+</html>
