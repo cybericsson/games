@@ -1,0 +1,6 @@
+{
+  "algorithm": "pbkdf2_hmac_sha256",
+  "iterations": 310000,
+  "salt_hex": "d396358a149b1c5f2f6cda22538795f2",
+  "hash_hex": "f5289313c56575b273cd8859dc3040de37759122650da2bfd286b2c3fbdb049a"
+}
