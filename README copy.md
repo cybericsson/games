@@ -1,7 +1,7 @@
 # Card & Arcade Hub
 
 A local LAN multiplayer card and arcade game server with password authentication.
-Players log in through `card_hub.html` to pick a table, see who is seated, and play together or solo.
+Players log in through `index.html` to pick a table, see who is seated, and play together or solo.
 
 ## Running the Server
 
@@ -75,7 +75,7 @@ python3 run_fast_lan_server.py --port 8765 --host 0.0.0.0
 
 ### Desktop & Mobile Controls
 
-- **Top Bar**: Includes a `<- Hub` button to return to `card_hub.html`, plus Pause (`II`) and Restart buttons.
+- **Top Bar**: Includes a `<- Hub` button to return to `index.html`, plus Pause (`II`) and Restart buttons.
 - **Keyboard (Desktop)**: Left/Right arrows move, Up rotates, Down soft-drops, Space hard-drops, `P` pauses, `R`
   restarts.
 - **Mobile / Touch**:

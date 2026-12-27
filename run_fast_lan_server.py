@@ -3316,7 +3316,7 @@ class PdkHttpHandler(BaseHTTPRequestHandler):
         # Enforce password gate on all pages & APIs
         if not self._is_authed():
             known_paths = (
-                '/', '/card_hub.html', '/hub', '/hub.html',
+                '/', '/index.html', '/card_hub.html', '/hub', '/hub.html',
                 '/run_fast_card_game.html', '/tuolaji.html', '/twentyfour.html',
                 '/guandan.html', '/guandan2.html', '/blackjack.html', '/tetris.html', '/status.html',
                 '/status', '/favicon.ico',
@@ -3330,8 +3330,8 @@ class PdkHttpHandler(BaseHTTPRequestHandler):
                 self._redirect(f'/login?next={next_q}')
             return
 
-        if path in ('/', '/card_hub.html', '/hub', '/hub.html'):
-            self._serve_file('card_hub.html')
+        if path in ('/', '/index.html', '/card_hub.html', '/hub', '/hub.html'):
+            self._serve_file('index.html')
             return
         if path == '/run_fast_card_game.html':
             self._serve_file('run_fast_card_game.html')
