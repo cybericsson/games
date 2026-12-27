@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guan Dan • 掼蛋</title>
+<style>
+  :root { --gold: #f0c75e; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #7f1d1d, #1c1917 70%); color: #eee;
+         font-family: Georgia, serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+  h1 { color: var(--gold); margin: 6px 0; font-size: 1.4rem; }
+  .hud { display: flex; gap: 20px; margin: 8px 0; font-size: .95rem; flex-wrap: wrap; justify-content: center; }
+  .hud b { color: var(--gold); }
+  .seats { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .seat { background: rgba(0,0,0,.35); border: 1px solid #755; border-radius: 10px; padding: 8px 14px; min-width: 190px; font-size: .9rem; }
+  .seat.you { border-color: var(--gold); }
+  .seat.turn { outline: 2px solid var(--gold); }
+  .seat.out { opacity: .55; }
+  .hand { display: flex; flex-wrap: wrap; gap: 4px; max-width: 960px; justify-content: center; margin: 14px 0; }
+  .card { width: 42px; height: 60px; border-radius: 6px; background: #fff; color: #111; cursor: pointer;
+          display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-weight: 700;
+          border: 1px solid #999; user-select: none; }
+  .card.red { color: #c00; }
+  .card.sel { transform: translateY(-10px); box-shadow: 0 4px 10px rgba(0,0,0,.6); border-color: var(--gold); }
+  .card.wild { background: linear-gradient(135deg,#fff7d6,#ffd700); }
+  .btns { display: flex; gap: 10px; margin: 10px; flex-wrap: wrap; justify-content: center; }
+  button { background: #7f1d1d; color: #eee; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #log { max-width: 720px; width: 100%; height: 140px; overflow-y: auto; background: rgba(0,0,0,.45);
+         border-radius: 8px; padding: 8px 12px; font-size: .82rem; color: #e7e5e4; margin-top: 10px; }
+  .trick { font-size: .85rem; color: #fca5a5; margin: 4px; text-align: center; }
+  .table-cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin: 10px 0; min-height: 70px; }
+  .played { background: rgba(0,0,0,.3); border: 1px solid #755; border-radius: 10px; padding: 6px 10px; text-align: center; }
+  .played .who { font-size: .75rem; color: var(--gold); margin-bottom: 4px; }
+  .played .cards { display: flex; gap: 3px; }
+  .played .mini { width: 30px; height: 42px; border-radius: 4px; background: #fff; color: #111; font-size: .7rem;
+                  font-weight: 700; display: flex; flex-direction: column; justify-content: space-between; padding: 2px 3px; }
+  .played .mini.red { color: #c00; }
+  .played .mini.pass { background: #444; color: #999; align-items: center; justify-content: center; }
+  a.hub { color: var(--gold); text-decoration: none; font-size: .85rem; align-self: flex-start; }
+  details { max-width: 720px; color: #d6d3d1; font-size: .85rem; margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--gold); }
+  .banner { background: rgba(0,0,0,.35); border: 1px solid var(--gold); border-radius: 10px;
+            padding: 10px 16px; margin: 8px 0; text-align: center; max-width: 720px; }
+  .banner b { color: var(--gold); }
+</style>
+</head>
+<body>
+<a class="hub" href="card_hub.html" id="hub-link">&larr; Hub</a>
+<h1>💣 Guan Dan • 掼蛋</h1>
+<div class="hud">
+  <span>Hand: <b id="handnum">1</b></span>
+  <span>Your team level: <b id="lvl0">2</b></span>
+  <span>Opponents' level: <b id="lvl1">2</b></span>
+  <span>Level card: <b id="lvlcard">2</b></span>
+  <span>Wild (逢人配): <b id="wild">♥2</b></span>
+  <span>Mode: <b>solo vs 3 AI</b></span>
+</div>
+<div id="banner" class="banner" style="display:none"></div>
+<div class="seats" id="seats"></div>
+<div class="table-cards" id="table-cards"></div>
+<div class="trick" id="trick"></div>
+<div class="hand" id="hand"></div>
+<div class="btns">
+  <button id="btn-play" disabled>Play</button>
+  <button id="btn-pass" disabled>Pass</button>
+  <button id="btn-hint">💡 Hint</button>
+  <button id="btn-new">New Hand</button>
+</div>
+<div id="log"></div>
+<details>
+  <summary>Rules (FCG / Jiangsu competitive)</summary>
+  <p>2 decks + 4 jokers = 108 cards, 27 each. Partners sit across (You + AI Wu vs AI Zhang + AI Li).
+  Rank order: 2–10, J, Q, K, A, <b>level card</b>, small joker, big joker. The heart level card is wild (逢人配) —
+  it substitutes any rank except jokers. Level cards in straights / consecutive pairs / consecutive triples
+  count at their own rank (A may count as 1 in sequences).</p>
+  <p>Combinations: single, pair, triple, straight (5), three pairs (3 consecutive pairs), pair-straight
+  (2 consecutive triples), full house (triple + pair). Beaten only by the same type at higher rank, or by bombs.</p>
+  <p>Bomb hierarchy: four big kings &gt; 6+ bombs &gt; straight flush &gt; 5-bombs &gt; 4-bombs &gt; normal combos.
+  A bomb of 4+ of a kind may use wild cards (max 10 cards: 8 of a kind + 2 wilds).</p>
+  <p>Leveling: first out is 上游. Partner second → +3 levels; partner third → +2; partner last → +1.
+  Passing A (level K → A, or Q → A) resets the next level to 2. First team past A wins the game.</p>
+  <p>From hand 2, the last-place player tributes their highest non-wild card to the winner (who returns a card ≤ 10);
+  double-down means both losers tribute. Holding two big jokers resists tribute.</p>
+</details>
+<script>
+if (localStorage.getItem('pdk_lang') === 'zh') document.getElementById('hub-link').innerHTML = '&larr;返回大厅';
+const SUITS = ['♠', '♥', '♦', '♣'];
+const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]; // J Q K A
+const LABEL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 16: 'SJ', 17: 'BJ' };
+const NAMES = ['You', 'AI Zhang', 'AI Li', 'AI Wu'];
+const TEAM = p => p % 2;
+const FINISH_NAMES = ['上游 (1st)', '二游 (2nd)', '三游 (3rd)', '下游 (last)'];
+let levels = [2, 2], handNum = 1, hands = [[], [], [], []], turn = 0,
+    trick = [], lastPlay = null, phase = 'play', finishOrder = [], wildCard = null,
+    tribute = null, aiTimer = null, gameOver = false, currentLevel = 2,
+    trickResponded = new Set();
+
+function mkDeck() {
+  const d = [];
+  for (let c = 0; c < 2; c++) for (const s of SUITS) for (const r of RANKS) d.push({ s, r });
+  d.push({ s: '🃏', r: 16 }, { s: '🃏', r: 16 }, { s: '🃏', r: 17 }, { s: '🃏', r: 17 });
+  return d;
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function lab(c) { return (LABEL[c.r] || c.r) + c.s; }
+function isWild(c) { return wildCard && c.s === wildCard.s && c.r === wildCard.r; }
+function isJoker(c) { return c.r >= 16; }
+function isLevel(c) { return wildCard && c.r === wildCard.r; }
+
+// Effective rank for comparison: level cards outrank A; jokers above all.
+function effRank(c) {
+  if (c.r === 17) return 19;
+  if (c.r === 16) return 18;
+  if (isLevel(c)) return 15;
+  return c.r;
+}
+function sortHand(h) {
+  h.sort((a, b) => effRank(b) - effRank(a) || SUITS.indexOf(a.s) - SUITS.indexOf(b.s));
+}
+
+// --- set analysis: returns {type, rank, len} or null ---
+// rank is the comparison key (highest card / triple rank / top of sequence).
+function analyze(cards) {
+  const n = cards.length;
+  if (!n) return null;
+  const nonWild = cards.filter(c => !isWild(c));
+  const wilds = n - nonWild.length;
+  const counts = {};
+  for (const c of nonWild) counts[c.r] = (counts[c.r] || 0) + 1;
+  const ranks = Object.keys(counts).map(Number).sort((a, b) => a - b);
+
+  // Four big kings: 2 small + 2 big jokers (wilds cannot substitute jokers).
+  if (n === 4 && cards.every(isJoker) && counts[16] === 2 && counts[17] === 2)
+    return { type: 'royal', rank: 99, len: 4 };
+
+  // Bomb: 4+ of a kind, wilds allowed (max 10: 8 of a kind + 2 wilds).
+  if (n >= 4 && n <= 10 && ranks.length === 1 && counts[ranks[0]] + wilds === n && !isJoker(cards[0]))
+    return { type: 'bomb', rank: ranks[0], len: n };
+
+  // Straight flush: 5 same suit, consecutive (A may be low).
+  if (n === 5 && !cards.some(isJoker) && new Set(cards.map(c => c.s)).size === 1) {
+    const seq = sequenceRanks(ranks, wilds, 5);
+    if (seq) return { type: 'sflush', rank: seq, len: 5 };
+  }
+  // Straight: 5 consecutive, A may be low.
+  if (n === 5 && !cards.some(isJoker)) {
+    const seq = sequenceRanks(ranks, wilds, 5);
+    if (seq) return { type: 'straight', rank: seq, len: 5 };
+  }
+  // Single / pair / triple (wilds substitute any non-joker rank).
+  if (n === 1) return { type: 'single', rank: nonWild[0] ? effRank(nonWild[0]) : 17, len: 1 };
+  if (n === 2 && !cards.some(isJoker) && (ranks.length === 1 || wilds === 2))
+    return { type: 'pair', rank: ranks[0] || 17, len: 2 };
+  if (n === 2 && ranks.length === 1 && ranks[0] >= 16)
+    return { type: 'pair', rank: effRank({ r: ranks[0] }), len: 2 };
+  if (n === 3 && !cards.some(isJoker) && (ranks.length === 1 || wilds >= 1))
+    return { type: 'triple', rank: ranks[0] || 17, len: 3 };
+  if (n === 3 && ranks.length === 1 && ranks[0] >= 16)
+    return { type: 'triple', rank: effRank({ r: ranks[0] }), len: 3 };
+
+  // Full house: triple + pair (wilds fill either side).
+  if (n === 5 && ranks.length === 2 && !cards.some(isJoker)) {
+    const [a, b] = ranks;
+    if (counts[a] + wilds === 3 && counts[b] === 2) return { type: 'fullhouse', rank: a, len: 5 };
+    if (counts[b] + wilds === 3 && counts[a] === 2) return { type: 'fullhouse', rank: b, len: 5 };
+  }
+  // Three pairs: 3 consecutive pairs (wilds fill pairs; A may be low).
+  if (n === 6 && ranks.length <= 3 && !cards.some(isJoker)) {
+    const seq = sequenceRanks(ranks, wilds, 3);
+    if (seq) {
+      const lo = seq - 2;
+      let ok = true;
+      for (let r = lo; r <= seq; r++) {
+        const v = r === 1 ? 14 : r;
+        const have = counts[v] || 0;
+        if (have > 2 || have + wilds < 2) { ok = false; break; }
+      }
+      if (ok) return { type: 'tpair', rank: seq, len: 6 };
+    }
+  }
+  // Pair-straight: 2 consecutive triples (wilds fill triples; A may be low).
+  if (n === 6 && ranks.length <= 2 && !cards.some(isJoker)) {
+    const seq = sequenceRanks(ranks, wilds, 2);
+    if (seq) {
+      const lo = seq - 1;
+      let ok = true;
+      for (let r = lo; r <= seq; r++) {
+        const v = r === 1 ? 14 : r;
+        const have = counts[v] || 0;
+        if (have > 3 || have + wilds < 3) { ok = false; break; }
+      }
+      if (ok) return { type: 'pstraight', rank: seq, len: 6 };
+    }
+  }
+  return null;
+}
+
+// Find the top rank of a consecutive sequence of `len` ranks (A may be 1),
+// given the distinct non-wild ranks and wild count. Returns top rank or null.
+function sequenceRanks(ranks, wilds, len) {
+  if (ranks.length > len || ranks.length + wilds < len) return null;
+  // Highest valid top first, so a wild fills the top end (e.g. 4-5-6-7+wild = 4-8).
+  for (let top = 14; top >= len; top--) {
+    const lo = top - len + 1;
+    if (lo < 1) continue;
+    let missing = 0;
+    for (let r = lo; r <= top; r++) {
+      const v = r === 1 ? 14 : r;
+      if (!ranks.includes(v)) missing++;
+    }
+    if (missing <= wilds && ranks.every(r => r >= lo && r <= top || r === 14 && lo === 1)) return top;
+  }
+  return null;
+}
+
+function beats(a, b) {
+  if (!a || !b) return false;
+  const tier = (t, len) => t === 'royal' ? 5 : t === 'bomb' ? (len > 5 ? 4 : len === 5 ? 2 : 1) : t === 'sflush' ? 3 : 0;
+  const ta = tier(a.type, a.len), tb = tier(b.type, b.len);
+  if (ta !== tb) return ta > tb;
+  if (a.type === 'bomb' && b.type === 'bomb') return a.len > b.len || (a.len === b.len && a.rank > b.rank);
+  if (a.type === 'royal') return true;
+  if (a.type !== b.type) return false; // normal combos: same type only
+  return a.rank > b.rank;
+}
+
+function log(m) {
+  const el = document.getElementById('log');
+  el.innerHTML += m + '<br>';
+  el.scrollTop = el.scrollHeight;
+}
+function showBanner(html) {
+  const b = document.getElementById('banner');
+  b.innerHTML = html; b.style.display = html ? 'block' : 'none';
+}
+
+// --- game flow ---
+function deal() {
+  clearTimeout(aiTimer);
+  const prevFinish = finishOrder; // previous hand's finish order (for tribute)
+  const deck = shuffle(mkDeck());
+  hands = [[], [], [], []];
+  for (let i = 0; i < 4; i++) hands[i] = deck.splice(0, 27);
+  hands.forEach(sortHand);
+  trick = []; lastPlay = null; finishOrder = []; phase = 'play'; gameOver = false;
+  trickResponded = new Set();
+  wildCard = { s: '♥', r: currentLevel };
+  log(`Hand ${handNum}: level card ${lab(wildCard)} (wild).`);
+  if (handNum > 1) startTribute(prevFinish);
+  else { turn = 0; log('You lead the first hand.'); render(); }
+}
+function startTribute(prevFinish) {
+  // Last-place player(s) tribute to the winner; double-down = both losers.
+  const first = prevFinish[0], last = prevFinish[prevFinish.length - 1];
+  const doubleDown = prevFinish.length >= 2 && TEAM(prevFinish[1]) !== TEAM(first);
+  const losers = doubleDown ? [prevFinish[2], prevFinish[3]] : [last];
+  const winners = doubleDown ? [first, prevFinish[1]] : [first];
+  const resist = p => hands[p].filter(c => c.r === 17).length >= 2;
+  const active = losers.filter(p => !resist(p));
+  if (!active.length) {
+    log('Tribute resisted (two big jokers) — no tribute this hand.');
+    turn = first; render(); scheduleAI(); return;
+  }
+  tribute = { losers: active, winners, step: 0, pending: [] };
+  phase = 'tribute';
+  log(`Tribute: ${active.map(p => NAMES[p]).join(' and ')} → ${winners.map(p => NAMES[p]).join(' and ')}.`);
+  render();
+  advanceTribute();
+}
+function tributeCard(p) {
+  // Highest non-wild card (jokers count as highest).
+  const pool = hands[p].filter(c => !isWild(c));
+  return pool.reduce((best, c) => effRank(c) > effRank(best) ? c : best, pool[0]);
+}
+function advanceTribute() {
+  if (!tribute) return;
+  const { losers, winners, step } = tribute;
+  if (step < losers.length) {
+    const loser = losers[step];
+    if (loser === 0) {
+      phase = 'tribute';
+      showBanner(`<b>Tribute:</b> select one card to give to ${NAMES[winners[step]]} (highest non-wild recommended), then press <b>Confirm</b>.`);
+      render(); return;
+    }
+    const card = tributeCard(loser);
+    hands[loser].splice(hands[loser].indexOf(card), 1);
+    tribute.pending.push({ from: loser, card, to: winners[step] });
+    log(`${NAMES[loser]} tributes ${lab(card)} to ${NAMES[winners[step]]}.`);
+    tribute.step++;
+    advanceTribute();
+    return;
+  }
+  // Winners return a card ≤ 10 (human picks; AI returns lowest ≤ 10).
+  const item = tribute.pending.shift();
+  if (!item) {
+    const leader = tribute.losers[0];
+    tribute = null; phase = 'play'; turn = leader;
+    log(`${NAMES[leader]} leads the first trick.`);
+    render(); scheduleAI(); return;
+  }
+  if (item.to === 0) {
+    phase = 'return';
+    tribute.currentReturn = item;
+    showBanner(`<b>Return:</b> select a card of rank ≤ 10 to return to ${NAMES[item.from]}, then press <b>Confirm</b>.`);
+    render(); return;
+  }
+  const pool = hands[item.to].filter(c => c.r <= 10 && !isJoker(c));
+  const card = pool.length ? pool.sort((a, b) => a.r - b.r)[0] : hands[item.to].slice().sort((a, b) => a.r - b.r)[0];
+  hands[item.to].splice(hands[item.to].indexOf(card), 1);
+  hands[item.from].push(card); sortHand(hands[item.from]);
+  log(`${NAMES[item.to]} returns ${lab(card)} to ${NAMES[item.from]}.`);
+  advanceTribute();
+}
+function submitTributeCard() {
+  const idx = selected();
+  if (idx.length !== 1) { log('Select exactly one card.'); return; }
+  const card = hands[0][idx[0]];
+  if (phase === 'tribute') {
+    if (isWild(card)) { log('The wild card cannot be contributed.'); return; }
+    hands[0].splice(idx[0], 1);
+    tribute.pending.push({ from: 0, card, to: tribute.winners[tribute.step] });
+    log(`You tribute ${lab(card)} to ${NAMES[tribute.winners[tribute.step]]}.`);
+    tribute.step++;
+    advanceTribute();
+  } else if (phase === 'return') {
+    if (card.r > 10 || isJoker(card)) { log('Return card must be rank ≤ 10.'); return; }
+    hands[0].splice(idx[0], 1);
+    hands[tribute.currentReturn.from].push(card); sortHand(hands[tribute.currentReturn.from]);
+    log(`You return ${lab(card)} to ${NAMES[tribute.currentReturn.from]}.`);
+    advanceTribute();
+  }
+}
+
+function selected() { return [...document.querySelectorAll('.card.sel')].map(el => +el.dataset.i); }
+function updatePlayButton() {
+  const interactive = (turn === 0 && phase === 'play') || phase === 'tribute' || phase === 'return';
+  document.getElementById('btn-play').disabled = !(interactive && selected().length);
+}
+function play() {
+  if (phase === 'tribute' || phase === 'return') { submitTributeCard(); return; }
+  if (turn !== 0 || phase !== 'play') return;
+  const idx = selected(); if (!idx.length) return;
+  const cards = idx.map(i => hands[turn][i]);
+  const set = analyze(cards);
+  if (!set) { log('Invalid combination.'); return; }
+  if (lastPlay && !beats(set, lastPlay.set)) { log('Does not beat the table.'); return; }
+  idx.sort((a, b) => b - a).forEach(i => hands[turn].splice(i, 1));
+  doPlay(cards, set);
+}
+function doPlay(cards, set) {
+  trick.push({ player: turn, cards, set });
+  lastPlay = { player: turn, cards, set };
+  trickResponded = new Set();
+  log(`${NAMES[turn]} plays ${cards.map(lab).join(' ')}${set.type === 'bomb' ? ' 💣' : set.type === 'royal' ? ' 👑' : ''}`);
+  if (!hands[turn].length) {
+    finishOrder.push(turn);
+    log(`${NAMES[turn]} is ${FINISH_NAMES[finishOrder.length - 1]}.`);
+  }
+  if (finishOrder.length === 3) { endHand(); return; }
+  nextTurn();
+}
+function pass() {
+  if (turn !== 0 || phase !== 'play' || !lastPlay) return;
+  log(`You pass.`);
+  trick.push({ player: turn, cards: null, set: null });
+  trickResponded.add(turn);
+  nextTurn();
+}
+function nextTurn() {
+  do {
+    turn = (turn + 1) % 4;
+  } while (finishOrder.includes(turn));
+  // Trick ends once every other active player has responded to lastPlay.
+  if (lastPlay && [0, 1, 2, 3].filter(p => !finishOrder.includes(p))
+      .every(p => p === lastPlay.player || trickResponded.has(p))) {
+    trick = []; lastPlay = null; trickResponded = new Set();
+  }
+  render();
+  scheduleAI();
+}
+function scheduleAI() {
+  clearTimeout(aiTimer);
+  if (phase === 'play' && turn !== 0 && !gameOver) aiTimer = setTimeout(aiTurn, 650);
+}
+function aiTurn() {
+  if (phase !== 'play' || turn === 0 || gameOver) return;
+  const h = hands[turn];
+  if (!lastPlay) { aiLead(h); return; }
+  const win = findBeating(h, lastPlay.set);
+  if (win) {
+    win.forEach(c => h.splice(h.indexOf(c), 1));
+    doPlay(win, analyze(win));
+  } else {
+    log(`${NAMES[turn]} passes.`);
+    trick.push({ player: turn, cards: null, set: null });
+    trickResponded.add(turn);
+    nextTurn();
+  }
+}
+function aiLead(h) {
+  // Lead the lowest single, unless holding a pair/triple of low cards.
+  const sorted = [...h].sort((a, b) => effRank(a) - effRank(b));
+  const low = sorted[0];
+  const pair = h.filter(c => c.r === low.r && !isJoker(low));
+  if (pair.length >= 2 && effRank(low) <= 10) {
+    pair.slice(0, 2).forEach(c => h.splice(h.indexOf(c), 1));
+    doPlay(pair.slice(0, 2), analyze(pair.slice(0, 2)));
+    return;
+  }
+  h.splice(h.indexOf(low), 1);
+  doPlay([low], analyze([low]));
+}
+function findBeating(h, target) {
+  // Try same-type plays first (cheapest), then bombs.
+  const byRank = [...h].sort((a, b) => effRank(a) - effRank(b));
+  if (target.type === 'single') {
+    const c = byRank.find(c => beats(analyze([c]), target));
+    if (c) return [c];
+  }
+  if (target.type === 'pair') {
+    const groups = {};
+    byRank.forEach(c => { if (!isJoker(c)) (groups[c.r] ||= []).push(c); });
+    for (const r of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
+      if (groups[r].length >= 2 && beats(analyze(groups[r].slice(0, 2)), target)) return groups[r].slice(0, 2);
+    }
+  }
+  if (target.type === 'triple') {
+    const groups = {};
+    byRank.forEach(c => { if (!isJoker(c)) (groups[c.r] ||= []).push(c); });
+    for (const r of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
+      if (groups[r].length >= 3 && beats(analyze(groups[r].slice(0, 3)), target)) return groups[r].slice(0, 3);
+    }
+  }
+  // Bombs: 4+ of a kind, lowest first.
+  const groups = {};
+  byRank.forEach(c => { if (!isJoker(c)) (groups[c.r] ||= []).push(c); });
+  for (const r of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
+    if (groups[r].length >= 4) {
+      const bomb = groups[r].slice(0, 4);
+      if (beats(analyze(bomb), target)) return bomb;
+    }
+  }
+  return null;
+}
+function endHand() {
+  phase = 'over';
+  const first = finishOrder[0], second = finishOrder[1], third = finishOrder[2];
+  const winTeam = TEAM(first);
+  let up;
+  if (TEAM(second) === winTeam && TEAM(third) === winTeam) up = 3;
+  else if (TEAM(third) === winTeam) up = 2;
+  else up = 1;
+  let next = levels[winTeam] + up;
+  if (next >= 14) next = 14; // must play A: K/Q + up caps at A
+  levels[winTeam] = next;
+  currentLevel = next; // next hand's level card follows the winning team
+  log(`Team ${winTeam === 0 ? 'yours' : 'theirs'} +${up} levels → ${LABEL[next] || next}.`);
+  if (next === 14) {
+    gameOver = true;
+    log(`🏆 Team ${winTeam === 0 ? 'yours' : 'theirs'} wins the game!`);
+    showBanner(`<b>🏆 Game over!</b> Team ${winTeam === 0 ? 'yours' : 'theirs'} reached A. Press <b>New Game</b> to play again.`);
+  } else {
+    log(`Next hand: level card ${LABEL[currentLevel] || currentLevel}.`);
+    showBanner(`<b>Hand over.</b> ${NAMES[first]} finished first. Team ${winTeam === 0 ? 'yours' : 'theirs'} +${up} → level ${LABEL[next] || next}. Press <b>New Hand</b> to continue.`);
+  }
+  render();
+}
+
+function render() {
+  document.getElementById('handnum').textContent = handNum;
+  document.getElementById('lvl0').textContent = LABEL[levels[0]] || levels[0];
+  document.getElementById('lvl1').textContent = LABEL[levels[1]] || levels[1];
+  document.getElementById('lvlcard').textContent = LABEL[currentLevel] || currentLevel;
+  document.getElementById('wild').textContent = wildCard ? lab(wildCard) : '—';
+  const s = document.getElementById('seats'); s.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'seat' + (i === 0 ? ' you' : '') + (i === turn && phase === 'play' ? ' turn' : '') + (finishOrder.includes(i) ? ' out' : '');
+    d.textContent = `${NAMES[i]} (${i % 2 === 0 ? 'Your team' : 'Opponents'}) — ${hands[i].length} cards${finishOrder.includes(i) ? ' • ' + FINISH_NAMES[finishOrder.indexOf(i)] : ''}${i === turn && phase === 'play' ? ' • turn' : ''}`;
+    s.appendChild(d);
+  }
+  document.getElementById('trick').textContent = trick.length
+    ? 'Trick: ' + trick.map(p => p.cards ? `${NAMES[p.player]}: ${p.cards.map(lab).join(' ')}` : `${NAMES[p.player]}: pass`).join(' | ')
+    : '';
+  const tc = document.getElementById('table-cards'); tc.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const p = trick.find(t => t.player === i);
+    const d = document.createElement('div'); d.className = 'played';
+    const who = document.createElement('div'); who.className = 'who'; who.textContent = NAMES[i];
+    d.appendChild(who);
+    const cs = document.createElement('div'); cs.className = 'cards';
+    if (p && p.cards) {
+      for (const c of p.cards) {
+        const m = document.createElement('div');
+        m.className = 'mini' + ((c.s === '♥' || c.s === '♦') ? ' red' : '');
+        m.innerHTML = `<span>${LABEL[c.r] || c.r}</span><span>${c.s}</span>`;
+        cs.appendChild(m);
+      }
+    } else if (p) {
+      const m = document.createElement('div'); m.className = 'mini pass'; m.textContent = 'PASS'; cs.appendChild(m);
+    }
+    d.appendChild(cs); tc.appendChild(d);
+  }
+  const hand = document.getElementById('hand'); hand.innerHTML = '';
+  const interactive = (turn === 0 && phase === 'play') || phase === 'tribute' || phase === 'return';
+  hands[0].forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'card' + ((c.s === '♥' || c.s === '♦') ? ' red' : '') + (isWild(c) ? ' wild' : '');
+    el.dataset.i = i;
+    el.innerHTML = `<span>${LABEL[c.r] || c.r}</span><span>${c.s}</span>`;
+    el.onclick = () => { if (interactive) { el.classList.toggle('sel'); updatePlayButton(); } };
+    hand.appendChild(el);
+  });
+  updatePlayButton();
+  document.getElementById('btn-play').textContent = phase === 'tribute' || phase === 'return' ? 'Confirm' : 'Play';
+  document.getElementById('btn-pass').disabled = !(turn === 0 && phase === 'play' && !!lastPlay);
+  document.getElementById('btn-hint').disabled = !(turn === 0 && phase === 'play');
+}
+document.getElementById('btn-play').onclick = play;
+document.getElementById('btn-pass').onclick = pass;
+document.getElementById('btn-hint').onclick = () => {
+  if (turn !== 0 || phase !== 'play') return;
+  const h = hands[0];
+  const suggestion = lastPlay ? findBeating(h, lastPlay.set) : [h.slice().sort((a, b) => effRank(a) - effRank(b))[0]];
+  if (suggestion) log(`💡 Hint: ${suggestion.map(lab).join(' ')}`);
+  else log('💡 Hint: pass.');
+};
+document.getElementById('btn-new').onclick = () => {
+  if (phase === 'over' && !gameOver) { handNum++; deal(); }
+  else { levels = [2, 2]; handNum = 1; currentLevel = 2; document.getElementById('log').innerHTML = ''; showBanner(''); deal(); }
+};
+deal();
+</script>
+</body>
+</html>

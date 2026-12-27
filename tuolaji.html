@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tuo La Ji (Sheng Ji) • 拖拉机</title>
+<style>
+  :root { --gold: #f0c75e; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #14532d, #052e16 70%); color: #eee;
+         font-family: Georgia, serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+  h1 { color: var(--gold); margin: 6px 0; font-size: 1.4rem; }
+  .hud { display: flex; gap: 24px; margin: 8px 0; font-size: .95rem; }
+  .hud b { color: var(--gold); }
+  .seat { background: rgba(0,0,0,.3); border: 1px solid #365; border-radius: 10px; padding: 8px 14px; margin: 6px; min-width: 220px; }
+  .seat.you { border-color: var(--gold); }
+  .hand { display: flex; flex-wrap: wrap; gap: 4px; max-width: 900px; justify-content: center; margin: 14px 0; }
+  .card { width: 44px; height: 62px; border-radius: 6px; background: #fff; color: #111; cursor: pointer;
+          display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-weight: 700;
+          border: 1px solid #999; user-select: none; position: relative; }
+  .card.red { color: #c00; }
+  .card.joker { background: linear-gradient(135deg,#ffd700,#ff8c00); }
+  .card.sel { transform: translateY(-10px); box-shadow: 0 4px 10px rgba(0,0,0,.6); }
+  .card .trump { position: absolute; top: 1px; right: 2px; font-size: 10px; }
+  .btns { display: flex; gap: 10px; margin: 10px; }
+  button { background: #14532d; color: #eee; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 18px; cursor: pointer; font-size: .95rem; }
+  button:disabled { opacity: .4; cursor: default; }
+  #log { max-width: 700px; width: 100%; height: 130px; overflow-y: auto; background: rgba(0,0,0,.4);
+         border-radius: 8px; padding: 8px 12px; font-size: .82rem; color: #cbd5e1; margin-top: 10px; }
+  .pile { font-size: .85rem; color: #a7f3d0; margin: 4px; }
+  a.hub { color: var(--gold); text-decoration: none; font-size: .85rem; }
+</style>
+</head>
+<body>
+<a class="hub" href="card_hub.html" id="hub-link">&larr; Hub</a>
+<h1>🚜 Tuo La Ji (Sheng Ji) • 拖拉机 / 升级</h1>
+<div class="hud">
+  <span>Level: <b id="level">2</b></span>
+  <span>Trump: <b id="trump">None</b></span>
+  <span>Declarers: <b id="declarers">—</b></span>
+  <span>Points on table: <b id="pot">0</b></span>
+  <span>Your team: <b id="yourscore">0</b></span>
+  <span>Declarers: <b id="theirscore">0</b></span>
+</div>
+<div id="seats"></div>
+<div class="pile" id="pile"></div>
+<div class="hand" id="hand"></div>
+<div class="btns">
+  <button id="btn-play" disabled>Play</button>
+  <button id="btn-pass" disabled>Pass</button>
+  <button id="btn-new">New Deal</button>
+</div>
+<div id="log"></div>
+<script>
+if (localStorage.getItem('pdk_lang') === 'zh') document.getElementById('hub-link').innerHTML = '&larr;返回大厅';
+const SUITS = ['♠','♥','♦','♣'];
+const RANKS = [2,3,4,5,6,7,8,9,10,11,12,13,14]; // 11=J 12=Q 13=K 14=A
+const LABEL = {11:'J',12:'Q',13:'K',14:'A'};
+const NAMES = ['You','AI Zhang','AI Li','AI Wu'];
+const PARTNER = [2,3,0,1]; // 0&2 vs 1&3
+let level = 2, trumpSuit = null, pot = 0, scores = [0,0], turn = 0, leader = 0;
+let hands = [[],[],[],[]], trick = [], played = [], declarer = -1, phase = 'deal';
+
+function mkDeck() {
+  const d = [];
+  for (let copy = 0; copy < 2; copy++)
+    for (const s of SUITS) for (const r of RANKS) d.push({s, r});
+  d.push({s:'🃏', r:16}, {s:'🃏', r:17}); // small, big joker
+  return d;
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function cardLabel(c){ return c.r>=16 ? (c.r===17?'BJ':'SJ') : (LABEL[c.r]||c.r)+c.s; }
+function cardVal(c){ return c.r; }
+function isTrump(c){ return trumpSuit && c.s===trumpSuit; }
+function cmp(a,b){ // a beats b?
+  const at=isTrump(a), bt=isTrump(b);
+  if(at!==bt) return at;
+  if(at&&bt) return a.r>b.r;
+  return a.r>b.r && b.s===a.s ? true : a.r>b.r; // same suit: higher wins; off-suit never "beats"
+}
+function log(m){ const el=document.getElementById('log'); el.innerHTML += m+'<br>'; el.scrollTop=el.scrollHeight; }
+
+function deal(){
+  const deck = shuffle(mkDeck());
+  hands = [[],[],[],[]];
+  for(let i=0;i<4;i++) hands[i]=deck.splice(0,deck.length/4|0);
+  for(const h of hands) h.sort((a,b)=> (isTrump(b)-isTrump(a)) || b.r-a.r || SUITS.indexOf(a.s)-SUITS.indexOf(b.s));
+  trumpSuit = SUITS[Math.floor(Math.random()*4)];
+  declarer = Math.floor(Math.random()*4);
+  leader = declarer; turn = leader;
+  trick=[]; played=[]; pot=0; phase='play';
+  log(`New deal. Trump ${trumpSuit}, level ${level}. ${NAMES[declarer]} declares.`);
+  render();
+}
+function selected(){ return [...document.querySelectorAll('.card.sel')].map(el=>+el.dataset.i); }
+function playCards(){
+  const idx = selected(); if(!idx.length) return;
+  const cards = idx.map(i=>hands[turn].splice(i,1)[0]);
+  played.push({player:turn, cards});
+  for(const c of cards) if(c.r===5) pot+=5; else if(c.r===10) pot+=10; else if(c.r===13) pot+=10;
+  nextTurn();
+}
+function pass(){ if(played.length) nextTurn(); }
+function nextTurn(){
+  if(played.length===4){
+    let best=played[0];
+    for(const p of played.slice(1)) if(cmp(p.cards[0], best.cards[0])) best=p;
+    pot+=0; // points already tallied
+    scores[best.player%2===declarer%2?0:1]+=pot;
+    log(`${NAMES[best.player]} wins trick (+${pot} pts).`);
+    pot=0; leader=best.player; turn=leader; played=[];
+    if(hands.every(h=>!h.length)) endRound();
+  } else { turn=(turn+1)%4; }
+  if(turn!==0 && phase==='play') setTimeout(aiTurn, 600);
+  render();
+}
+function aiTurn(){
+  if(phase!=='play'||turn===0) return;
+  const h=hands[turn];
+  if(!played.length){
+    const i=h.length-1; played.push({player:turn,cards:[h.splice(i,1)[0]]});
+    log(`${NAMES[turn]} leads ${cardLabel(h[i])}.`);
+  } else {
+    const lead=played[0].cards[0];
+    const win=h.filter(c=>cmp(c,lead));
+    if(win.length){ const c=win[0]; played.push({player:turn,cards:[h.splice(h.indexOf(c),1)[0]]}); log(`${NAMES[turn]} plays ${cardLabel(c)}.`); }
+    else { log(`${NAMES[turn]} passes.`); }
+  }
+  nextTurn();
+}
+function endRound(){
+  phase='over';
+  const declarerTeam = declarer%2;
+  const gained = scores[declarerTeam];
+  if(gained >= 40*level){ level++; log(`Declarers win! Level up to ${level}.`); }
+  else log(`Declarers fail (${gained} pts). Level stays ${level}.`);
+  render();
+}
+function render(){
+  document.getElementById('level').textContent=level;
+  document.getElementById('trump').textContent=trumpSuit||'—';
+  document.getElementById('declarers').textContent=declarer>=0?NAMES[declarer]:'—';
+  document.getElementById('pot').textContent=pot;
+  document.getElementById('yourscore').textContent=scores[0];
+  document.getElementById('theirscore').textContent=scores[1];
+  const seats=document.getElementById('seats'); seats.innerHTML='';
+  for(let i=0;i<4;i++){
+    const d=document.createElement('div'); d.className='seat'+(i===0?' you':'');
+    d.textContent=`${NAMES[i]}${i===0?'':` — ${hands[i].length} cards`}${i===turn&&phase==='play'?' • turn':''}`;
+    seats.appendChild(d);
+  }
+  document.getElementById('pile').textContent = played.length ? 'Trick: '+played.map(p=>`${NAMES[p.player]}: ${p.cards.map(cardLabel).join(' ')}`).join(' | ') : '';
+  const hand=document.getElementById('hand'); hand.innerHTML='';
+  hands[0].forEach((c,i)=>{
+    const el=document.createElement('div');
+    el.className='card'+((c.s==='♥'||c.s==='♦')?' red':'')+(c.r>=16?' joker':'')+(isTrump(c)?' tr':'');
+    el.dataset.i=i;
+    el.innerHTML=`<span>${c.r>=16?(c.r===17?'BJ':'SJ'):(LABEL[c.r]||c.r)}</span><span>${c.s}</span>${isTrump(c)?'<span class="trump">★</span>':''}`;
+    el.onclick=()=>{ if(turn===0&&phase==='play'){ el.classList.toggle('sel'); } };
+    hand.appendChild(el);
+  });
+  document.getElementById('btn-play').disabled = !(turn===0&&phase==='play'&&selected().length);
+  document.getElementById('btn-pass').disabled = !(turn===0&&phase==='play'&&played.length>0);
+}
+document.getElementById('btn-play').onclick=playCards;
+document.getElementById('btn-pass').onclick=pass;
+document.getElementById('btn-new').onclick=deal;
+deal();
+</script>
+</body>
+</html>

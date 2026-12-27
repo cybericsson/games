@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash LLM · Status</title>
+<style>
+  :root {
+    --accent: #7dd3fc;
+    --accent2: #a78bfa;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --muted: #94a3b8;
+    --card: rgba(15,23,42,.55);
+    --border: rgba(125,211,252,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at top, #1e3a5f, #0f172a 70%);
+    color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    padding: 12px 14px;
+    display: flex; flex-direction: column;
+  }
+  .wrap { max-width: 1600px; margin: 0 auto; width: 100%; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  @media (max-width: 900px) {
+    /* Let the page scroll naturally on small screens instead of squeezing panels */
+    body { height: auto; min-height: 100%; }
+    .wrap { flex: none; }
+    .grid.big { flex: none; }
+    .grid.small { flex: none; }
+    section { overflow: visible; }
+  }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+  h1 { margin: 0; font-size: 1.25rem; letter-spacing: .5px;
+       background: linear-gradient(90deg, var(--accent), var(--accent2));
+       -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+    border: 1px solid var(--border); background: var(--card);
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .badge.ok { color: var(--green); }
+  .badge.warn { color: var(--amber); } .badge.warn .dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .badge.bad { color: var(--red); } .badge.bad .dot { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .meta { color: var(--muted); font-size: .75rem; margin: 0 0 8px; }
+  .meta b { color: #e2e8f0; font-weight: 600; }
+  .controls { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  button {
+    font-family: inherit; font-size: .78rem; cursor: pointer;
+    background: var(--card); color: #e2e8f0; border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px 12px;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grid.big { grid-template-columns: 3fr 1.6fr; flex: 3; min-height: 0; margin-bottom: 10px; }
+  .grid.small { grid-template-columns: repeat(6, 1fr); flex: 1; min-height: 0; }
+  section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; min-width: 0; overflow: hidden;
+  }
+  section h2 { margin: 0 0 8px; color: var(--accent); font-size: .85rem; letter-spacing: .5px; }
+  .grid.big section { padding: 22px 26px; }
+  .grid.big section h2 { font-size: 1.4rem; margin-bottom: 18px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .stat-grid.wide { grid-template-columns: repeat(4, 1fr); gap: 22px 26px; }
+  .grid.big .stat .label { font-size: 1rem; }
+  .grid.big .stat .value { font-size: 2.1rem; }
+  .grid.big .stat .sub { font-size: 1rem; }
+  .grid.big .bar { height: 14px; }
+  .grid.big .bar-label { font-size: .95rem; }
+  .grid.small section { padding: 8px 10px; }
+  .grid.small section h2 { font-size: .72rem; margin-bottom: 6px; }
+  .grid.small .stat-grid { grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+  .grid.small .stat .label { font-size: .55rem; }
+  .grid.small .stat .value { font-size: .75rem; }
+  .grid.small .stat .sub { display: none; }
+  .stat .label { color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .5px; }
+  .stat .value { font-size: .92rem; margin-top: 1px; word-break: break-word; }
+  .stat .value.good { color: var(--green); }
+  .stat .value.warn { color: var(--amber); }
+  .stat .value.bad { color: var(--red); }
+  .stat .sub { color: var(--muted); font-size: .66rem; margin-top: 1px; }
+  .bar { height: 7px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; margin: 3px 0 2px; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s; }
+  .bar > div.good { background: var(--green); }
+  .bar > div.warn { background: var(--amber); }
+  .bar > div.bad { background: var(--red); }
+  .bar-label { display: flex; justify-content: space-between; color: var(--muted); font-size: .68rem; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: .75rem; word-break: break-all; }
+  .banner {
+    display: none; border: 1px solid var(--red); color: #fecaca; background: rgba(127,29,29,.35);
+    border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: .85rem;
+  }
+  .banner.show { display: block; }
+  .banner .hint { color: #fca5a5; font-size: .75rem; margin-top: 4px; }
+  details { margin-top: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+  details summary { cursor: pointer; color: var(--accent); font-size: .85rem; }
+  details pre {
+    max-height: 220px; overflow: auto; background: rgba(0,0,0,.45); border-radius: 8px;
+    padding: 10px; font-size: .7rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
+  }
+  @media (max-width: 1100px) { .grid.small { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 900px) { .grid.big { grid-template-columns: 1fr; } .grid.big section { padding: 14px 16px; } .grid.big section h2 { font-size: 1rem; margin-bottom: 10px; } .grid.big .stat .value { font-size: 1.3rem; } .grid.big .stat .label { font-size: .8rem; } .grid.big .stat .sub { font-size: .8rem; } }
+  @media (max-width: 700px) { .grid.small { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .grid.small { grid-template-columns: 1fr; } .grid.small .stat .sub { display: block; } .controls { margin-left: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="page-title">🚀 Splash LLM</h1>
+    <span id="health-badge" class="badge ok"><span class="dot"></span><span id="health-text">Connecting…</span></span>
+    <div class="controls">
+      <button id="btn-refresh" type="button">↻ Refresh now</button>
+      <button id="btn-pause" type="button" aria-pressed="false">⏸ Pause</button>
+    </div>
+  </header>
+  <p class="meta" id="meta-line">Fetching status…</p>
+
+  <div id="offline-banner" class="banner" role="alert">
+    ⚠️ Couldn't load status data. Showing the last data received — retrying automatically.
+    <div class="hint" id="offline-hint"></div>
+  </div>
+
+  <div class="grid big">
+    <section>
+      <h2>Performance</h2>
+      <div class="stat-grid wide" id="perf-grid"></div>
+    </section>
+
+    <section>
+      <h2>Memory</h2>
+      <div id="memory-body"></div>
+    </section>
+  </div>
+
+  <div class="grid small">
+    <section>
+      <h2>Health</h2>
+      <div class="stat-grid" id="health-grid"></div>
+    </section>
+
+    <section>
+      <h2>Model &amp; Device</h2>
+      <div class="stat-grid" id="model-grid"></div>
+    </section>
+
+    <section>
+      <h2>Requests</h2>
+      <div class="stat-grid" id="requests-grid"></div>
+    </section>
+
+    <section>
+      <h2>Cache &amp; KV</h2>
+      <div class="stat-grid" id="cache-grid"></div>
+    </section>
+
+    <section>
+      <h2>Neural Engine (ANE)</h2>
+      <div class="stat-grid" id="ane-grid"></div>
+    </section>
+
+    <section>
+      <h2>Admission &amp; Loop</h2>
+      <div class="stat-grid" id="admission-grid"></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>Raw JSON</summary>
+    <pre id="raw-json">No data yet.</pre>
+  </details>
+</div>
+
+<script>
+(function () {
+  // Preferred: same-origin /status proxied by run_fast_lan_server.py (port 8765).
+  // Fallback: hit the LLM server directly (only works if CORS allows it).
+  const PROXY_URL = '/status';
+  const DIRECT_URL = 'http://localhost:8000/status';
+  const REFRESH_MS = 20000;
+  let paused = false;
+  let lastData = null;
+  let lastFetchAt = 0;
+  let nextFetchAt = 0;
+  let useProxy = true;
+
+  const $ = id => document.getElementById(id);
+  const get = (obj, path, fallback) => {
+    let cur = obj;
+    for (const key of path.split('.')) {
+      if (cur == null || typeof cur !== 'object') return fallback;
+      cur = cur[key];
+    }
+    return cur === undefined ? fallback : cur;
+  };
+  const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+
+  function fmtBytes(v) {
+    const n = num(v); if (n === null) return '—';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, x = n;
+    while (x >= 1024 && i < units.length - 1) { x /= 1024; i++; }
+    return `${x >= 100 ? x.toFixed(0) : x.toFixed(1)} ${units[i]}`;
+  }
+  const fmtInt = v => { const n = num(v); return n === null ? '—' : Math.round(n).toLocaleString('en-US'); };
+  const fmtMs = v => { const n = num(v); return n === null ? '—' : (n >= 1000 ? `${(n / 1000).toFixed(2)} s` : `${n.toFixed(1)} ms`); };
+  const fmtPct = v => { const n = num(v); return n === null ? '—' : `${(n * 100).toFixed(1)}%`; };
+  const fmtTokS = v => { const n = num(v); return n === null ? '—' : `${n.toFixed(1)} tok/s`; };
+  const fmtUptime = startedAt => {
+    const s = num(startedAt); if (s === null) return '—';
+    const sec = Math.max(0, Math.floor(Date.now() / 1000 - s));
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${sec % 60}s`;
+  };
+  const shortHash = v => typeof v === 'string' && v.length > 16 ? v.slice(0, 12) + '…' : (v ?? '—');
+  const yesNo = v => v === true ? 'Yes' : v === false ? 'No' : '—';
+  const tone = v => v === 'normal' || v === 'nominal' || v === 'ok' ? 'good' : (v === 'fair' || v === 'warning' ? 'warn' : 'bad');
+
+  function stat(label, value, opts = {}) {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    const l = document.createElement('div'); l.className = 'label'; l.textContent = label;
+    const v = document.createElement('div'); v.className = 'value' + (opts.tone ? ` ${opts.tone}` : '');
+    v.textContent = value;
+    div.append(l, v);
+    if (opts.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = opts.sub; div.appendChild(s); }
+    return div;
+  }
+  function fill(id, stats) {
+    const el = $(id); el.replaceChildren();
+    stats.forEach(s => el.appendChild(s));
+  }
+  function bar(label, used, total, sub) {
+    const wrap = document.createElement('div');
+    const pct = (num(used) !== null && num(total)) ? Math.min(100, used / total * 100) : 0;
+    const cls = pct > 90 ? 'bad' : pct > 70 ? 'warn' : 'good';
+    wrap.innerHTML = `<div class="bar-label"><span>${label}</span><span>${fmtBytes(used)} / ${fmtBytes(total)} (${pct.toFixed(1)}%)</span></div>
+      <div class="bar"><div class="${cls}" style="width:${pct}%"></div></div>`;
+    if (sub) { const s = document.createElement('div'); s.className = 'sub'; s.style.cssText = 'color:var(--muted);font-size:.66rem;margin-bottom:8px'; s.textContent = sub; wrap.appendChild(s); }
+    else wrap.style.marginBottom = '8px';
+    return wrap;
+  }
+
+  function render(d) {
+    lastData = d;
+    $('raw-json').textContent = JSON.stringify(d, null, 2);
+
+    // Show the running model in the header, e.g. "Splash LLM - Qwen4" or "Splash LLM - Glimmer1.5"
+    const rawName = String(get(d, 'memory_plan.model.model_name', '') || get(d, 'instance.model', '') || '').trim();
+    if (rawName) {
+      // Strip registry/namespace prefix and file suffix, keep the model's own name
+      let short = rawName.replace(/^.*\//, '').replace(/\.(gguf|safetensors|mlx|bin|mlx4|q4_k_m|q45).*$/i, '');
+      if (/glimmer/i.test(short)) short = 'Glimmer1.5';
+      else if (/qwen/i.test(short)) short = 'Qwen4';
+      $('page-title').textContent = `🚀 Splash LLM - ${short}`;
+      document.title = `Splash LLM - ${short} · Status`;
+    }
+
+    const ready = d.ready === true;
+    const badge = $('health-badge');
+    badge.className = 'badge ' + (ready ? 'ok' : 'bad');
+    $('health-text').textContent = ready ? 'Ready' : 'Not ready';
+    const src = useProxy ? PROXY_URL : DIRECT_URL;
+    $('meta-line').innerHTML = `Source: <span class="mono">${src}</span> · Schema v${fmtInt(d.schema_version)} · ` +
+      `Updated <b id="updated-ago">just now</b> · Next refresh in <b id="next-in">—</b>`;
+
+    fill('health-grid', [
+      stat('Ready', yesNo(d.ready), { tone: ready ? 'good' : 'bad' }),
+      stat('Memory pressure', String(d.memory_pressure ?? '—'), { tone: tone(d.memory_pressure) }),
+      stat('Thermal state', String(d.thermal_state ?? '—'), { tone: tone(d.thermal_state) }),
+      stat('Metal healthy', yesNo(d.metal?.healthy), { tone: d.metal?.healthy ? 'good' : 'bad' }),
+      stat('Transport ready', yesNo(d.transport?.ready), { tone: d.transport?.ready ? 'good' : 'bad' }),
+      stat('GPU share', (() => { const p = num(d.gpu_share?.percent); return p === null ? '—' : fmtPct(p / 100); })(), { sub: `Paused ${fmtMs(d.gpu_share?.paused_ms)}` }),
+    ]);
+
+    const dev = d.memory_plan?.device || {};
+    const model = d.memory_plan?.model || {};
+    fill('model-grid', [
+      stat('Model', String(model.model_name ?? d.instance?.model ?? '—'), { sub: `Max context ${fmtInt(d.maximum_context_tokens)} tokens` }),
+      stat('Device', String(dev.device_name ?? '—'), { sub: dev.macos_version ? `macOS ${dev.macos_version}` : '' }),
+      stat('GPU cores', fmtInt(dev.gpu_core_count)),
+      stat('Physical memory', fmtBytes(dev.physical_memory_bytes)),
+      stat('KV format', String(d.identity?.kv?.format ?? '—'), { sub: d.identity?.kv?.quantization || '' }),
+      stat('Build', shortHash(d.identity?.cache?.build_id), { sub: `Instance ${shortHash(d.instance?.id)} · PID ${fmtInt(d.instance?.pid)}` }),
+      stat('Uptime', fmtUptime(d.instance?.started_at)),
+      stat('Modalities', (d.input_modalities || []).join(', ') || '—'),
+    ]);
+
+    const m = d.metrics || {};
+    fill('perf-grid', [
+      stat('Prefill speed', fmtTokS(m.prefill_tokens_per_second), { sub: `${fmtInt(m.prefill_input_tokens)} input tokens` }),
+      stat('Decode speed', fmtTokS(m.decode_tokens_per_second), { sub: `${fmtInt(m.decode_output_tokens)} output tokens` }),
+      stat('Time to first token', fmtMs(m.ttft_ms?.p50), { sub: `p95 ${fmtMs(m.ttft_ms?.p95)} · ${fmtInt(m.ttft_ms?.samples)} samples` }),
+      stat('Inter-token latency', fmtMs(m.itl_ms?.p50), { sub: `p95 ${fmtMs(m.itl_ms?.p95)}` }),
+      stat('Decode gap', fmtMs(m.decode_gap_ms?.p50), { sub: `p95 ${fmtMs(m.decode_gap_ms?.p95)}` }),
+      stat('Draft acceptance', fmtPct(m.draft_acceptance_rate), { sub: `${fmtInt(m.accepted_draft_tokens)} / ${fmtInt(m.drafted_tokens)} drafted` }),
+      stat('Loop tick (host)', fmtMs(d.loop?.tick_host_ms?.p50), { sub: `p95 ${fmtMs(d.loop?.tick_host_ms?.p95)} · max ${fmtMs(d.loop?.tick_host_ms?.max)}` }),
+      stat('Capacity / Metal failures', `${fmtInt(m.capacity_failures)} / ${fmtInt(m.metal_failures)}`, { tone: (m.capacity_failures || m.metal_failures) ? 'bad' : 'good' }),
+    ]);
+
+    const r = d.requests || {};
+    const sched = d.scheduler || {};
+    fill('requests-grid', [
+      stat('Active requests', fmtInt((d.active_requests || []).length), { sub: `Queued ${fmtInt(sched.queued)} · Prefilling ${fmtInt(sched.prefilling)} · Decoding ${fmtInt(sched.decoding)}` }),
+      stat('Submitted', fmtInt(r.submitted)),
+      stat('Completed', fmtInt(r.completed), { tone: 'good' }),
+      stat('Cancelled', fmtInt(r.cancelled)),
+      stat('Failed', fmtInt(r.failed), { tone: r.failed ? 'bad' : 'good' }),
+      stat('Timed out', fmtInt(r.timed_out), { tone: r.timed_out ? 'warn' : 'good' }),
+      stat('Prefill batches', fmtInt(sched.prefill_batches), { sub: `${fmtInt(sched.prefill_rows)} rows` }),
+      stat('Decode batches', fmtInt(sched.decode_batches)),
+    ]);
+
+    const gov = d.memory_governor || {};
+    const memBody = $('memory-body'); memBody.replaceChildren();
+    memBody.appendChild(bar('Governor charged vs limit', gov.charged_bytes, gov.limit_bytes,
+      `Headroom ${fmtBytes(gov.headroom_bytes)} · Growth allowed: ${yesNo(gov.growth_allowed)} · Denied reservations: ${fmtInt(gov.denied_reservations)}`));
+    memBody.appendChild(bar('Host available memory', gov.host_available_bytes, d.memory_plan?.device?.physical_memory_bytes,
+      `Host headroom ${fmtBytes(gov.host_headroom_bytes)} · Pressure: ${gov.system_pressure ?? '—'}`));
+    const memGrid = document.createElement('div'); memGrid.className = 'stat-grid';
+    memGrid.append(
+      stat('Allocated (current)', fmtBytes(d.memory_actual?.current_bytes), { sub: `Peak ${fmtBytes(d.memory_actual?.peak_bytes)}` }),
+      stat('KV pages', `${fmtInt(d.kv?.pages_active)} active / ${fmtInt(d.kv?.pages_allocated)} allocated`, { sub: `${fmtInt(d.kv?.pages_cache)} cached · ${fmtInt(d.kv?.pages_free)} free` }),
+      stat('KV capacity', fmtInt(get(d, 'memory_plan.budget.kv_capacity_tokens', null)) + ' tokens', { sub: fmtBytes(get(d, 'memory_plan.budget.kv_capacity_bytes', null)) }),
+      stat('Disk cache', fmtBytes(d.disk?.used_bytes), { sub: `Limit ${fmtBytes(d.disk?.limit_bytes)} · ${fmtInt(d.disk?.kv_blocks)} KV blocks` }),
+    );
+    memBody.appendChild(memGrid);
+
+    const c = d.cache || {};
+    fill('cache-grid', [
+      stat('Cache hit rate', fmtPct(c.hit_rate), { sub: `Token hit rate ${fmtPct(c.token_hit_rate)}` }),
+      stat('Hits / misses', `${fmtInt(c.hits)} / ${fmtInt(c.cold_misses)}`),
+      stat('Reused tokens', fmtInt(c.reused_tokens), { sub: `of ${fmtInt(c.prompt_tokens)} prompt tokens` }),
+      stat('KV pages cached', fmtInt(d.kv?.pages_cache)),
+    ]);
+
+    const ane = d.ane_ffn || {};
+    fill('ane-grid', [
+      stat('State', String(ane.state ?? '—'), { tone: ane.state === 'split' ? 'good' : 'warn' }),
+      stat('ANE share', fmtPct(ane.share)),
+      stat('Evaluations', fmtInt(ane.evaluations), { sub: `${fmtInt(ane.split_commands)} split commands · ${fmtInt(ane.reruns)} reruns` }),
+      stat('ANE time', fmtMs(ane.ane_ms)),
+    ]);
+
+    const a = d.admission || {};
+    fill('admission-grid', [
+      stat('Waiting', fmtInt(a.waiting), { sub: `Memory ${fmtInt(a.waiting_memory)} · Concurrency ${fmtInt(a.waiting_concurrency)}` }),
+      stat('Oldest wait', fmtMs(a.oldest_wait_ms)),
+      stat('Stalled wait', fmtMs(a.stalled_wait_ms)),
+      stat('Draining', yesNo(a.draining)),
+      stat('Suspended / restoring', `${fmtInt(a.suspended)} / ${fmtInt(a.restoring)}`),
+      stat('Held behind refusal', fmtInt(a.held_behind_refusal)),
+    ]);
+  }
+
+  async function tryFetch(url) {
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const ct = resp.headers.get('Content-Type') || '';
+    if (!ct.includes('json')) throw new Error(`Unexpected content-type: ${ct}`);
+    return await resp.json();
+  }
+
+  async function fetchStatus() {
+    if (paused || document.hidden) return;
+    try {
+      let data;
+      if (useProxy) {
+        try {
+          data = await tryFetch(PROXY_URL);
+        } catch (proxyErr) {
+          // Proxy unavailable (e.g. opened as file:// or server not proxying). Try direct.
+          data = await tryFetch(DIRECT_URL);
+          useProxy = false;
+        }
+      } else {
+        data = await tryFetch(DIRECT_URL);
+      }
+      render(data);
+      lastFetchAt = Date.now();
+      nextFetchAt = lastFetchAt + REFRESH_MS;
+      $('offline-banner').classList.remove('show');
+    } catch (err) {
+      $('offline-banner').classList.add('show');
+      $('offline-hint').textContent =
+        (err && err.message ? err.message : String(err)) +
+        ' — make sure the LLM server is running on port 8000 and this page is served by run_fast_lan_server.py on port 8765.';
+      if (!lastData) $('health-text').textContent = 'Offline';
+      nextFetchAt = Date.now() + REFRESH_MS;
+    }
+  }
+
+  $('btn-refresh').addEventListener('click', () => { paused = false; syncPauseBtn(); fetchStatus(); });
+  $('btn-pause').addEventListener('click', () => { paused = !paused; syncPauseBtn(); if (!paused) fetchStatus(); });
+  function syncPauseBtn() {
+    $('btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+    $('btn-pause').setAttribute('aria-pressed', String(paused));
+  }
+
+  setInterval(() => {
+    const ago = $('updated-ago'), next = $('next-in');
+    if (ago && lastFetchAt) {
+      const s = Math.floor((Date.now() - lastFetchAt) / 1000);
+      ago.textContent = s < 2 ? 'just now' : `${s}s ago`;
+    }
+    if (next) next.textContent = paused ? 'paused' : `${Math.max(0, Math.ceil((nextFetchAt - Date.now()) / 1000))}s`;
+  }, 1000);
+
+  fetchStatus();
+  setInterval(fetchStatus, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

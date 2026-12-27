@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tetris</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #111;
+    color: #eee;
+    font-family: monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 12px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .topbar { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; margin-bottom: 6px; }
+  .btn { background: #222; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 6px 10px;
+    font: inherit; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+  .btn:active { background: #333; }
+  .btn.active { border-color: #f0c75e; color: #f0c75e; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .lan-bar { width: 100%; max-width: 560px; display: none; justify-content: space-between; align-items: center;
+    gap: 8px; background: #1a1f2e; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px;
+    margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
+  .lan-bar.show { display: flex; }
+  .game { display: flex; justify-content: center; gap: 12px; align-items: flex-start; }
+  /* Height-driven sizing keeps the 1:2 board fully visible above the touch controls. */
+  #board { border: 2px solid #444; background: #000; touch-action: none;
+    height: min(600px, calc(100dvh - 245px)); width: auto; aspect-ratio: 1 / 2; }
+  .panel { width: 124px; display: flex; flex-direction: column; gap: 4px; }
+  .panel h2 { font-size: 13px; margin: 4px 0 2px; color: #93c5fd; }
+  .panel p { margin: 2px 0; font-size: 13px; }
+  .mini-cv { border: 1px solid #333; background: #000; display: block; }
+  .hold-btn { width: 100%; margin-top: 2px; padding: 6px 4px; font-size: 12px; }
+  .opp-wrap { display: none; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .opp-wrap.show { display: flex; }
+  #opp-board { border: 1px solid #444; background: #000; width: 80px; height: 160px; }
+  #help { color: #888; font-size: 11px; line-height: 1.5; margin-top: 4px; }
+  .controls { display: none; }
+  @media (max-width: 600px), (pointer: coarse) {
+    .game { gap: 8px; }
+    .panel { width: 88px; font-size: 11px; }
+    .panel h2 { font-size: 11px; margin: 2px 0; }
+    .panel p { font-size: 11px; }
+    .mini-cv { width: 76px; height: 46px; }
+    #opp-board { width: 64px; height: 128px; }
+    #help { display: none; }
+    .controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 480px;
+      margin-top: 8px; }
+    .controls .btn { padding: 0; height: 54px; font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="btn" href="card_hub.html">&larr; Hub</a>
+  <span>
+    <button class="btn active" id="btn-solo">Solo</button>
+    <button class="btn" id="btn-2p">2P LAN</button>
+  </span>
+  <span>
+    <button class="btn" id="btn-pause" data-act="pause">II</button>
+    <button class="btn" id="btn-restart" data-act="restart">&#8635;</button>
+  </span>
+</div>
+<div class="lan-bar" id="lan-bar">
+  <span id="lan-status">Connecting...</span>
+  <span>
+    <button class="btn" id="btn-2p-start" style="display:none;">Start 2P</button>
+  </span>
+</div>
+<div class="game">
+<canvas id="board" width="300" height="600"></canvas>
+<div class="panel">
+  <h2>Saved</h2>
+  <canvas class="mini-cv" id="hold" width="96" height="54"></canvas>
+  <button class="btn hold-btn" id="btn-hold" data-act="hold">Replace (C)</button>
+  <h2>Next 2</h2>
+  <canvas class="mini-cv" id="next1" width="96" height="54"></canvas>
+  <canvas class="mini-cv" id="next2" width="96" height="54"></canvas>
+  <p>Score: <span id="score">0</span></p>
+  <p>Lines: <span id="lines">0</span></p>
+  <p>Level: <span id="level">1</span></p>
+  <div class="opp-wrap" id="opp-wrap">
+    <h2 id="opp-name">Opponent</h2>
+    <canvas id="opp-board" width="100" height="200"></canvas>
+    <p>Opp: <span id="opp-score">0</span></p>
+  </div>
+  <p id="help">
+    &larr;/&rarr; move<br>
+    &uarr; rotate<br>
+    &darr; soft drop<br>
+    Space hard drop<br>
+    C replace saved<br>
+    P pause / R restart
+  </p>
+</div>
+</div>
+<div class="controls">
+  <button class="btn" data-act="left" data-repeat>&larr;</button>
+  <button class="btn" data-act="rotate">&#8635;</button>
+  <button class="btn" data-act="down" data-repeat>&darr;</button>
+  <button class="btn" data-act="drop">&#10515;</button>
+  <button class="btn" data-act="right" data-repeat>&rarr;</button>
+</div>
+<script>
+const COLS = 10, ROWS = 20, CELL = 30;
+const SHAPES = {
+  I: [[0,1],[1,1],[2,1],[3,1]],
+  O: [[0,0],[1,0],[0,1],[1,1]],
+  T: [[1,0],[0,1],[1,1],[2,1]],
+  S: [[1,0],[2,0],[0,1],[1,1]],
+  Z: [[0,0],[1,0],[1,1],[2,1]],
+  J: [[0,0],[0,1],[1,1],[2,1]],
+  L: [[2,0],[0,1],[1,1],[2,1]],
+};
+const COLORS = {I:"#0ff",O:"#ff0",T:"#f0f",S:"#0f0",Z:"#f00",J:"#00f",L:"#fff"};
+const boardCv = document.getElementById("board");
+const bctx = boardCv.getContext("2d");
+const next1Cv = document.getElementById("next1");
+const n1ctx = next1Cv.getContext("2d");
+const next2Cv = document.getElementById("next2");
+const n2ctx = next2Cv.getContext("2d");
+const holdCv = document.getElementById("hold");
+const hctx = holdCv.getContext("2d");
+const oppCv = document.getElementById("opp-board");
+const octx = oppCv.getContext("2d");
+
+let board, piece, nextQueue, bag, held, canHold, score, lines, level, over, paused;
+let rngState = 1;
+let mode2P = false;
+let netState = null, es = null, currentMatchId = -1;
+
+const params = new URLSearchParams(location.search);
+const myRoom = (params.get("room") || "HOME").trim().toUpperCase().slice(0, 12) || "HOME";
+let myToken = sessionStorage.getItem("pdk_tetris_token");
+if (!myToken) {
+  myToken = "tt_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  sessionStorage.setItem("pdk_tetris_token", myToken);
+}
+const myName = localStorage.getItem("pdk_player_name") || `Player ${Math.floor(10 + Math.random() * 89)}`;
+
+// Mulberry32 PRNG so both 2P players get the exact same 7-bag sequence from the shared seed.
+function seedRng(seed) { rngState = (seed >>> 0) || 1; }
+function rand() {
+  let t = (rngState += 0x6D2B79F5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function newBag() {
+  const b = Object.keys(SHAPES);
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+function makePiece(kind) {
+  return { kind, cells: SHAPES[kind].map(c => c.slice()), x: 3, y: 0 };
+}
+function spawn() {
+  if (!bag.length) bag = newBag();
+  return makePiece(bag.pop());
+}
+function collides(p, x, y) {
+  return p.cells.some(([cx, cy]) => {
+    const nx = x + cx, ny = y + cy;
+    return nx < 0 || nx >= COLS || ny >= ROWS || (ny >= 0 && board[ny][nx]);
+  });
+}
+// SRS-style kicks for T-spin detection (tried in order after a rotation).
+const KICKS = [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0]];
+let lastMoveWasRotate = false;
+function rotate() {
+  const maxY = Math.max(...piece.cells.map(c => c[1]));
+  const cells = piece.cells.map(([x, y]) => [maxY - y, x]);
+  const old = piece.cells, ox = piece.x, oy = piece.y;
+  piece.cells = cells;
+  for (const [kx, ky] of KICKS) {
+    piece.x = ox + kx; piece.y = oy + ky;
+    if (!collides(piece, piece.x, piece.y)) { lastMoveWasRotate = true; return; }
+  }
+  piece.cells = old; piece.x = ox; piece.y = oy;
+}
+function move(dx) {
+  if (!collides(piece, piece.x + dx, piece.y)) { piece.x += dx; lastMoveWasRotate = false; }
+}
+function drop() {
+  if (!collides(piece, piece.x, piece.y + 1)) { piece.y++; lastMoveWasRotate = false; return; }
+  lock();
+}
+function hardDrop() {
+  while (!collides(piece, piece.x, piece.y + 1)) { piece.y++; score += 2; }
+  lastMoveWasRotate = false;
+  lock();
+}
+function hold() {
+  if (!canHold || over || paused) return;
+  const curKind = piece.kind;
+  if (held === null) {
+    held = curKind;
+    piece = nextQueue.shift();
+    nextQueue.push(spawn());
+  } else {
+    piece = makePiece(held);
+    held = curKind;
+  }
+  canHold = false;
+  lastMoveWasRotate = false;
+  if (collides(piece, piece.x, piece.y)) {
+    over = true;
+    if (mode2P) sync2P();
+  }
+  updateHud();
+}
+// T-spin: last action was a rotation, T piece, and all four corners of the
+// T's 3x3 bounding box are filled or out of bounds.
+function isTSpin() {
+  if (piece.kind !== "T" || !lastMoveWasRotate) return false;
+  const corners = [[0,0],[2,0],[0,2],[2,2]];
+  return corners.every(([cx, cy]) => {
+    const nx = piece.x + cx, ny = piece.y + cy;
+    return nx < 0 || nx >= COLS || ny >= ROWS || (ny >= 0 && board[ny][nx]);
+  });
+}
+function lock() {
+  const tspin = isTSpin();
+  for (const [cx, cy] of piece.cells) {
+    const nx = piece.x + cx, ny = piece.y + cy;
+    if (ny >= 0 && ny < ROWS) board[ny][nx] = piece.kind;
+  }
+  let cleared = 0;
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (board[r].every(c => c)) {
+      board.splice(r, 1);
+      board.unshift(new Array(COLS).fill(null));
+      cleared++;
+      r++;
+    }
+  }
+  if (cleared || tspin) {
+    lines += cleared;
+    // T-spin scores: 400/800/1200/1600 for 0/1/2/3 lines.
+    const base = tspin ? [400, 800, 1200, 1600][cleared] : [0, 100, 300, 500, 800][cleared];
+    score += base * level;
+    level = Math.floor(lines / 10) + 1;
+  }
+  piece = nextQueue.shift();
+  nextQueue.push(spawn());
+  canHold = true;
+  lastMoveWasRotate = false;
+  if (collides(piece, piece.x, piece.y)) over = true;
+  updateHud();
+  if (mode2P) sync2P();
+}
+function ghostY() {
+  let y = piece.y;
+  while (!collides(piece, piece.x, y + 1)) y++;
+  return y;
+}
+function drawCell(ctx, x, y, kind, size) {
+  ctx.fillStyle = COLORS[kind];
+  ctx.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+}
+function drawMini(ctx, cv, kind, dimmed = false) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!kind) return;
+  const cells = SHAPES[kind];
+  const minX = Math.min(...cells.map(c => c[0])), maxX = Math.max(...cells.map(c => c[0]));
+  const minY = Math.min(...cells.map(c => c[1])), maxY = Math.max(...cells.map(c => c[1]));
+  const s = 18;
+  const ox = (cv.width - (maxX - minX + 1) * s) / 2 - minX * s;
+  const oy = (cv.height - (maxY - minY + 1) * s) / 2 - minY * s;
+  ctx.save();
+  if (dimmed) ctx.globalAlpha = 0.4;
+  ctx.translate(ox, oy);
+  for (const [cx, cy] of cells) drawCell(ctx, cx, cy, kind, s);
+  ctx.restore();
+}
+function render() {
+  bctx.clearRect(0, 0, boardCv.width, boardCv.height);
+  bctx.strokeStyle = "#222";
+  bctx.lineWidth = 1;
+  for (let c = 1; c < COLS; c++) {
+    bctx.beginPath(); bctx.moveTo(c * CELL, 0); bctx.lineTo(c * CELL, ROWS * CELL); bctx.stroke();
+  }
+  for (let r = 1; r < ROWS; r++) {
+    bctx.beginPath(); bctx.moveTo(0, r * CELL); bctx.lineTo(COLS * CELL, r * CELL); bctx.stroke();
+  }
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (board[r][c]) drawCell(bctx, c, r, board[r][c], CELL);
+  if (piece) {
+    const gy = ghostY();
+    bctx.strokeStyle = COLORS[piece.kind];
+    bctx.lineWidth = 2;
+    for (const [cx, cy] of piece.cells) {
+      const ny = gy + cy;
+      if (ny >= 0) bctx.strokeRect((piece.x + cx) * CELL + 2, ny * CELL + 2, CELL - 4, CELL - 4);
+    }
+    for (const [cx, cy] of piece.cells) {
+      const ny = piece.y + cy;
+      if (ny >= 0) drawCell(bctx, piece.x + cx, ny, piece.kind, CELL);
+    }
+  }
+  let overlay = "";
+  if (mode2P && netState) {
+    if (netState.phase === "lobby") overlay = "WAITING FOR 2P";
+    else if (netState.phase === "over") overlay = netState.winner ? `${netState.winner} WINS!` : "GAME OVER";
+    else if (over) overlay = "TOPPED OUT";
+  } else if (over) overlay = "GAME OVER";
+  else if (paused) overlay = "PAUSED";
+  if (overlay) {
+    bctx.fillStyle = "rgba(0,0,0,0.65)";
+    bctx.fillRect(0, 0, boardCv.width, boardCv.height);
+    bctx.fillStyle = "#fff";
+    bctx.font = "22px monospace";
+    bctx.textAlign = "center";
+    bctx.fillText(overlay, boardCv.width / 2, boardCv.height / 2);
+  }
+  drawMini(n1ctx, next1Cv, nextQueue[0]?.kind);
+  drawMini(n2ctx, next2Cv, nextQueue[1]?.kind);
+  drawMini(hctx, holdCv, held, !canHold);
+}
+function updateHud() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("lines").textContent = lines;
+  document.getElementById("level").textContent = level;
+  document.getElementById("btn-hold").disabled = !canHold || over || paused || (mode2P && netState?.phase !== "playing");
+}
+function reset(seed = null) {
+  seedRng(seed !== null ? seed : (Date.now() ^ Math.floor(Math.random() * 1e9)));
+  board = Array.from({length: ROWS}, () => new Array(COLS).fill(null));
+  bag = []; held = null; canHold = true; score = 0; lines = 0; level = 1; over = false; paused = false;
+  nextQueue = [spawn(), spawn()];
+  piece = spawn();
+  updateHud();
+}
+function tick() {
+  if (mode2P && (!netState || netState.phase !== "playing")) { render(); return; }
+  if (!over && !paused) drop();
+  render();
+}
+function act(a) {
+  if (a === "restart") {
+    if (mode2P) { send2P("rematch"); return; }
+    reset(); render(); return;
+  }
+  if (mode2P && (!netState || netState.phase !== "playing" || !netState.isPlayer)) return;
+  if (over) return;
+  if (a === "pause") { if (!mode2P) { paused = !paused; updateHud(); render(); } return; }
+  if (paused) return;
+  switch (a) {
+    case "left": move(-1); break;
+    case "right": move(1); break;
+    case "rotate": rotate(); break;
+    case "down": drop(); break;
+    case "drop": hardDrop(); break;
+    case "hold": hold(); break;
+  }
+  render();
+}
+const KEYMAP = {
+  ArrowLeft: "left", ArrowRight: "right", ArrowUp: "rotate", ArrowDown: "down",
+  " ": "drop", c: "hold", C: "hold", Shift: "hold", p: "pause", P: "pause", r: "restart", R: "restart"
+};
+document.addEventListener("keydown", e => {
+  const a = KEYMAP[e.key];
+  if (!a) return;
+  e.preventDefault();
+  act(a);
+});
+document.querySelectorAll("[data-act]").forEach(b => {
+  let delay, rep;
+  const stop = () => { clearTimeout(delay); clearInterval(rep); };
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    act(b.dataset.act);
+    if (b.hasAttribute("data-repeat")) delay = setTimeout(() => { rep = setInterval(() => act(b.dataset.act), 60); }, 180);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+});
+// Gestures on the board: tap rotates, horizontal drag moves per cell, down-flick hard drops.
+(() => {
+  let sx, sy, lastX, lastY, t0, moved;
+  boardCv.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    sx = lastX = t.clientX; sy = lastY = t.clientY; t0 = Date.now(); moved = false;
+    e.preventDefault();
+  }, { passive: false });
+  boardCv.addEventListener("touchmove", e => {
+    const t = e.touches[0];
+    const cell = boardCv.getBoundingClientRect().width / COLS;
+    while (t.clientX - lastX > cell) { act("right"); lastX += cell; moved = true; }
+    while (lastX - t.clientX > cell) { act("left"); lastX -= cell; moved = true; }
+    while (t.clientY - lastY > cell) { act("down"); lastY += cell; moved = true; }
+    e.preventDefault();
+  }, { passive: false });
+  boardCv.addEventListener("touchend", e => {
+    const t = e.changedTouches[0];
+    const dy = t.clientY - sy, dt = Date.now() - t0;
+    if (dy > 60 && dt < 250 && Math.abs(t.clientX - sx) < 40) act("drop");
+    else if (!moved && dt < 250) act("rotate");
+    e.preventDefault();
+  }, { passive: false });
+})();
+document.addEventListener("visibilitychange", () => { if (!mode2P && document.hidden && !over) { paused = true; render(); } });
+
+// ---- 2P LAN Mode ----
+function send2P(action, extra = {}) {
+  return fetch("/api/tetris/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, token: myToken, room: myRoom, name: myName, ...extra })
+  }).then(r => r.json()).catch(() => null);
+}
+function encodeBoard() {
+  return board.map(row => row.map(c => c || ".").join(""));
+}
+function sync2P() {
+  if (!mode2P || !netState || !netState.isPlayer || netState.phase !== "playing") return;
+  send2P("sync", { score, lines, level, over, board: encodeBoard() });
+}
+function drawOppBoard(b) {
+  octx.clearRect(0, 0, oppCv.width, oppCv.height);
+  if (!b) return;
+  const s = 10;
+  for (let r = 0; r < ROWS; r++) {
+    const row = b[r] || "";
+    for (let c = 0; c < COLS; c++) {
+      const k = row[c];
+      if (k && COLORS[k]) drawCell(octx, c, r, k, s);
+    }
+  }
+}
+function apply2PState(s) {
+  netState = s;
+  if (s.phase === "playing" && s.matchId !== currentMatchId) {
+    currentMatchId = s.matchId;
+    reset(s.seed);
+  }
+  const players = s.players || [];
+  const opp = players.find(p => !p.isYou);
+  const startBtn = document.getElementById("btn-2p-start");
+  const names = players.map(p => `${p.name}(${p.wins}W)`).join(" vs ") || "No players";
+  if (s.phase === "lobby") {
+    document.getElementById("lan-status").textContent = players.length < 2
+      ? `Room ${s.roomId}: ${names} — waiting for 2nd player`
+      : `Room ${s.roomId}: ${names} — ready!`;
+    startBtn.style.display = s.isPlayer && players.length >= 2 ? "inline-block" : "none";
+    startBtn.textContent = "Start 2P";
+  } else if (s.phase === "playing") {
+    document.getElementById("lan-status").textContent = `Room ${s.roomId}: ${names} (same blocks!)`;
+    startBtn.style.display = "none";
+  } else {
+    document.getElementById("lan-status").textContent = `Winner: ${s.winner || "-"} | ${names}`;
+    startBtn.style.display = s.isPlayer && players.length >= 2 ? "inline-block" : "none";
+    startBtn.textContent = "Rematch";
+  }
+  const oppWrap = document.getElementById("opp-wrap");
+  if (opp) {
+    oppWrap.classList.add("show");
+    document.getElementById("opp-name").textContent = opp.name + (opp.over ? " (OUT)" : "");
+    document.getElementById("opp-score").textContent = opp.score;
+    drawOppBoard(opp.board);
+  } else {
+    oppWrap.classList.remove("show");
+  }
+  updateHud();
+  render();
+}
+async function setMode(is2P) {
+  if (mode2P === is2P) return;
+  mode2P = is2P;
+  document.getElementById("btn-solo").classList.toggle("active", !is2P);
+  document.getElementById("btn-2p").classList.toggle("active", is2P);
+  document.getElementById("lan-bar").classList.toggle("show", is2P);
+  document.getElementById("btn-pause").style.display = is2P ? "none" : "inline-block";
+  if (is2P) {
+    currentMatchId = -1;
+    await send2P("join");
+    if (es) es.close();
+    es = new EventSource(`/api/tetris/events?token=${encodeURIComponent(myToken)}&room=${encodeURIComponent(myRoom)}`);
+    es.onmessage = ev => { try { apply2PState(JSON.parse(ev.data)); } catch (_) {} };
+  } else {
+    if (es) { es.close(); es = null; }
+    await send2P("leave");
+    netState = null;
+    document.getElementById("opp-wrap").classList.remove("show");
+    reset();
+    render();
+  }
+}
+document.getElementById("btn-solo").onclick = () => setMode(false);
+document.getElementById("btn-2p").onclick = () => setMode(true);
+document.getElementById("btn-2p-start").onclick = () => send2P(netState?.phase === "over" ? "rematch" : "start");
+
+reset();
+render();
+setInterval(tick, 500);
+</script>
+</body>
+</html>
